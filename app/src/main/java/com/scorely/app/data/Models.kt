@@ -2,6 +2,16 @@ package com.scorely.app.data
 
 import java.time.LocalDate
 
+enum class Sport(val label: String, val icon: String, val racing: Boolean = false) {
+    FOOTBALL("Football", "⚽"),
+    BASKETBALL("Basketball", "🏀"),
+    VOLLEYBALL("Volleyball", "🏐"),
+    F1("Formula 1", "🏎️", true),
+    MOTOGP("MotoGP", "🏍️", true),
+}
+
+data class PeriodScore(val label: String, val home: Int, val away: Int)
+
 enum class MatchStatus { SCHEDULED, LIVE, HALFTIME, FINISHED }
 enum class Side { HOME, AWAY }
 
@@ -21,6 +31,9 @@ data class Match(
     val minute: Int?,
     val kickoffMillis: Long,
     val leagueLogo: String? = null,
+    val sport: Sport = Sport.FOOTBALL,
+    val periods: List<PeriodScore> = emptyList(),
+    val liveLabel: String? = null,
 )
 
 enum class EventType { GOAL, PENALTY_GOAL, OWN_GOAL, YELLOW, RED, SUB }
@@ -105,3 +118,40 @@ interface SportsProvider {
     suspend fun detail(matchId: Int): MatchDetail
     suspend fun standings(leagueId: Int, season: Int): List<StandingRow>
 }
+
+// ---------- Racing (F1 / MotoGP) ----------
+
+data class RaceSession(val name: String, val startMillis: Long)
+
+data class RaceWeekend(
+    val round: Int,
+    val name: String,
+    val circuit: String,
+    val location: String,
+    val country: String,
+    val sessions: List<RaceSession>,
+    val raceMillis: Long,
+)
+
+data class DriverStanding(
+    val pos: Int, val name: String, val code: String, val team: String, val points: Float, val wins: Int,
+)
+
+data class TeamStanding(val pos: Int, val team: String, val points: Float, val wins: Int)
+
+data class ResultRow(
+    val pos: Int, val driver: String, val code: String, val team: String,
+    val grid: Int, val time: String, val points: Float, val status: String,
+)
+
+data class RaceResult(val race: RaceWeekend, val rows: List<ResultRow>)
+
+data class RacingData(
+    val season: Int,
+    val calendar: List<RaceWeekend>,
+    val drivers: List<DriverStanding>,
+    val teams: List<TeamStanding>,
+    val lastResult: RaceResult?,
+)
+
+data class Loaded<T>(val data: T, val demo: Boolean, val note: String? = null)

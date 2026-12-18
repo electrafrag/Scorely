@@ -52,6 +52,7 @@ import com.scorely.app.data.MatchEvent
 import com.scorely.app.data.MatchStatus
 import com.scorely.app.data.Shot
 import com.scorely.app.data.Side
+import com.scorely.app.data.Sport
 import com.scorely.app.data.Team
 import kotlinx.coroutines.delay
 
@@ -71,7 +72,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(d?.match?.id) {
         if (d != null && tab == -1) {
-            tab = if (d.match.status == MatchStatus.LIVE) 0 else 1
+            tab = if (d.match.sport == Sport.FOOTBALL && d.match.status != MatchStatus.LIVE) 1 else 0
         }
     }
     var selectedShot by remember { mutableStateOf<Pair<Shot, String>?>(null) }
@@ -83,18 +84,26 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             } else {
                 MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
-                val titles = listOf("Live", "Events", "Shots", "Stats", "Lineups")
-                ScrollableTabRow(selectedTabIndex = tab.coerceAtLeast(0), edgePadding = 8.dp) {
+                val football = d.match.sport == Sport.FOOTBALL
+                val titles = if (football) listOf("Live", "Events", "Shots", "Stats", "Lineups") else listOf("Score", "Stats")
+                ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp) {
                     titles.forEachIndexed { i, t ->
-                        Tab(selected = tab.coerceAtLeast(0) == i, onClick = { tab = i }, text = { Text(t) })
+                        Tab(selected = tab.coerceIn(0, titles.size - 1) == i, onClick = { tab = i }, text = { Text(t) })
                     }
                 }
-                when (tab.coerceAtLeast(0)) {
-                    0 -> LiveTab(d)
-                    1 -> EventsTab(d) { shot, team -> selectedShot = shot to team }
-                    2 -> ShotMapTab(d)
-                    3 -> StatsTab(d)
-                    else -> LineupsTab(d)
+                if (football) {
+                    when (tab.coerceAtLeast(0)) {
+                        0 -> LiveTab(d)
+                        1 -> EventsTab(d) { shot, team -> selectedShot = shot to team }
+                        2 -> ShotMapTab(d)
+                        3 -> StatsTab(d)
+                        else -> LineupsTab(d)
+                    }
+                } else {
+                    when (tab.coerceAtLeast(0)) {
+                        0 -> ScoreTab(d)
+                        else -> StatsTab(d)
+                    }
                 }
             }
         }
@@ -295,5 +304,56 @@ private fun LineupColumn(name: String, lineup: Lineup?, modifier: Modifier) {
             }
             lineup.players.forEach { Text("${it.number}  ${it.name}  ${it.pos}", style = MaterialTheme.typography.bodyMedium) }
         }
+    }
+}
+
+@Composable
+private fun ScoreTab(d: MatchDetail) {
+    val m = d.match
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (m.periods.isEmpty()) {
+            PitchHint("The scoreboard appears when the game starts.")
+        } else {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f))
+                    m.periods.forEach {
+                        Text(it.label, Modifier.width(40.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    }
+                    Text("T", Modifier.width(40.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+                }
+                ScoreLine(m.home, m.periods.map { it.home }, m.periods.map { it.away }, m.homeScore)
+                ScoreLine(m.away, m.periods.map { it.away }, m.periods.map { it.home }, m.awayScore)
+            }
+            m.liveLabel?.let { Text(it, color = LiveRed, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+@Composable
+private fun ScoreLine(team: Team, cells: List<Int>, other: List<Int>, total: Int?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            TeamLogo(team, 22.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(team.name, maxLines = 1)
+        }
+        cells.forEachIndexed { i, c ->
+            Text(
+                "$c",
+                Modifier.width(40.dp),
+                textAlign = TextAlign.Center,
+                fontWeight = if (c > other[i]) FontWeight.Bold else FontWeight.Normal,
+                color = if (c > other[i]) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text("${total ?: "-"}", Modifier.width(40.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
     }
 }

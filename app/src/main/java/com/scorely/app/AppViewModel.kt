@@ -10,7 +10,9 @@ import com.scorely.app.data.LeagueInfo
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchDetail
 import com.scorely.app.data.Prefs
+import com.scorely.app.data.RacingData
 import com.scorely.app.data.Repository
+import com.scorely.app.data.Sport
 import com.scorely.app.data.StandingRow
 import com.scorely.app.data.Team
 import com.scorely.app.notify.NotificationScheduler
@@ -21,13 +23,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private var repo = Repository(prefs)
 
-    var demo by mutableStateOf(repo.isDemo); private set
-    var leagues by mutableStateOf(repo.leagues); private set
+    var sport by mutableStateOf(Sport.FOOTBALL); private set
+    var leagues by mutableStateOf(repo.leagues(Sport.FOOTBALL)); private set
 
     var date by mutableStateOf(LocalDate.now()); private set
     var matches by mutableStateOf<List<Match>>(emptyList()); private set
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
+    var demo by mutableStateOf(false); private set
+    var note by mutableStateOf<String?>(null); private set
 
     var followed by mutableStateOf(prefs.followed); private set
 
@@ -38,6 +42,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var standingsLoading by mutableStateOf(false); private set
     var standingsError by mutableStateOf<String?>(null); private set
 
+    var racing by mutableStateOf<RacingData?>(null); private set
+    var racingLoading by mutableStateOf(false); private set
+    var racingError by mutableStateOf<String?>(null); private set
+    var racingNote by mutableStateOf<String?>(null); private set
+
+    fun selectSport(s: Sport) {
+        if (s == sport) return
+        sport = s
+        leagues = repo.leagues(s)
+        matches = emptyList()
+        standings = emptyList()
+        racing = null
+        error = null
+        note = null
+        racingError = null
+        racingNote = null
+    }
+
     fun selectDate(d: LocalDate) {
         date = d
         matches = emptyList()
@@ -45,12 +67,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadMatches(silent: Boolean) {
         val requested = date
+        val forSport = sport
+        if (forSport.racing) return
         viewModelScope.launch {
             if (!silent) loading = true
             try {
-                val result = repo.matches(requested)
-                if (requested == date) {
-                    matches = result
+                val r = repo.matches(forSport, requested)
+                if (requested == date && forSport == sport) {
+                    matches = r.data
+                    demo = r.demo
+                    note = r.note ?: if (r.demo) "Demo data" else null
                     error = null
                 }
             } catch (e: Exception) {
@@ -69,7 +95,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun loadDetail(id: Int) {
         viewModelScope.launch {
             try {
-                val d = repo.detail(id)
+                val d = repo.detail(id).data
                 if (detailId == id) detail = d
             } catch (e: Exception) {
                 error = e.message
@@ -83,16 +109,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadStandings(league: LeagueInfo) {
+        val forSport = sport
         viewModelScope.launch {
             standingsLoading = true
             try {
-                standings = repo.standings(league.id)
-                standingsError = null
+                val r = repo.standings(forSport, league.id)
+                if (forSport == sport) {
+                    standings = r.data
+                    standingsError = if (r.demo) "demo" else null
+                }
             } catch (e: Exception) {
                 standings = emptyList()
                 standingsError = e.message ?: "Couldn't load standings"
             }
             standingsLoading = false
+        }
+    }
+
+    fun loadRacing() {
+        val s = sport
+        if (!s.racing) return
+        viewModelScope.launch {
+            racingLoading = true
+            try {
+                val r = repo.racing(s)
+                if (s == sport) {
+                    racing = r.data
+                    racingNote = r.note ?: if (r.demo) "Demo data" else null
+                    racingError = null
+                }
+            } catch (e: Exception) {
+                racingError = e.message ?: "Couldn't load race data"
+            }
+            racingLoading = false
         }
     }
 
@@ -109,10 +158,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.notifications = notifications
         NotificationScheduler.apply(getApplication<Application>(), notifications)
         repo = Repository(prefs)
-        demo = repo.isDemo
-        leagues = repo.leagues
+        leagues = repo.leagues(sport)
         matches = emptyList()
         standings = emptyList()
+        racing = null
         loadMatches(false)
+        loadRacing()
     }
 }

@@ -21,6 +21,7 @@ import com.scorely.app.MainActivity
 import com.scorely.app.data.MatchStatus
 import com.scorely.app.data.Prefs
 import com.scorely.app.data.Repository
+import com.scorely.app.data.Sport
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
@@ -69,7 +70,7 @@ class FollowedTeamsWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val prefs = Prefs(applicationContext)
         if (!prefs.notifications || prefs.followed.isEmpty()) return Result.success()
         val matches = try {
-            Repository(prefs).matches(LocalDate.now())
+            listOf(Sport.FOOTBALL, Sport.BASKETBALL).flatMap { Repository(prefs).matches(it, LocalDate.now()).data }
         } catch (e: Exception) {
             return Result.retry()
         }

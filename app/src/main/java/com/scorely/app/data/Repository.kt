@@ -2,18 +2,79 @@ package com.scorely.app.data
 
 import java.time.LocalDate
 
-class Repository(prefs: Prefs) {
-    val isDemo: Boolean = prefs.apiKey.isBlank() || prefs.forceDemo
-    private val provider: SportsProvider = if (isDemo) DemoProvider else ApiFootballProvider(prefs.apiKey)
-
-    val leagues: List<LeagueInfo> = if (isDemo) DemoProvider.leagues else ApiFootballProvider.LEAGUES
+/**
+ * Chooses a data source per sport. Live sources are tried first; if one fails (offline, feed
+ * changed, rate limit) the call falls back to demo data and says so in [Loaded.note].
+ */
+class Repository(private val prefs: Prefs) {
+    private val forceDemo = prefs.forceDemo
+    private val api: ApiFootballProvider? = prefs.apiKey.takeIf { it.isNotBlank() }?.let { ApiFootballProvider(it) }
 
     private fun season(): Int {
         val d = LocalDate.now()
         return if (d.monthValue >= 7) d.year else d.year - 1
     }
 
-    suspend fun matches(date: LocalDate) = provider.matches(date)
-    suspend fun detail(id: Int) = provider.detail(id)
-    suspend fun standings(leagueId: Int) = provider.standings(leagueId, season())
+    fun leagues(sport: Sport): List<LeagueInfo> = when (sport) {
+        Sport.FOOTBALL -> if (api != null && !forceDemo) ApiFootballProvider.LEAGUES else DemoProvider.leagues
+        Sport.BASKETBALL, Sport.VOLLEYBALL -> DemoOther.leaguesOf(sport)
+        else -> emptyList()
+    }
+
+    private suspend fun <T> pick(
+        live: (suspend () -> T)?,
+        demo: suspend () -> T,
+        demoNote: String? = null,
+    ): Loaded<T> {
+        if (forceDemo || live == null) return Loaded(demo(), true, if (forceDemo) null else demoNote)
+        return try {
+            Loaded(live(), false)
+        } catch (e: Exception) {
+            Loaded(demo(), true, "Couldn't reach live data (${e.message ?: "network"}) — showing demo data")
+        }
+    }
+
+    suspend fun matches(sport: Sport, date: LocalDate): Loaded<List<Match>> = when (sport) {
+        Sport.FOOTBALL -> pick(
+            { if (api != null) api.matches(date) else EspnProvider.matches(Sport.FOOTBALL, date) },
+            { DemoProvider.matches(date) },
+        )
+        Sport.BASKETBALL -> pick(
+            { EspnProvider.matches(Sport.BASKETBALL, date) },
+            { DemoOther.matches(Sport.BASKETBALL, date) },
+        )
+        Sport.VOLLEYBALL -> pick(
+            null,
+            { DemoOther.matches(Sport.VOLLEYBALL, date) },
+            "Live volleyball data isn't available yet — showing demo matches",
+        )
+        else -> Loaded(emptyList(), false)
+    }
+
+    suspend fun detail(id: Int): Loaded<MatchDetail> = when {
+        DemoOther.isDemoId(id) -> Loaded(DemoOther.detail(id), true)
+        DemoProvider.isDemoId(id) -> Loaded(DemoProvider.detail(id), true)
+        EspnProvider.knows(id) -> Loaded(EspnProvider.detail(id), false)
+        api != null -> Loaded(api.detail(id), false)
+        else -> throw IllegalStateException("Match not found")
+    }
+
+    suspend fun standings(sport: Sport, leagueId: Int): Loaded<List<StandingRow>> = when (sport) {
+        Sport.FOOTBALL ->
+            if (api != null && !forceDemo && ApiFootballProvider.LEAGUES.any { it.id == leagueId }) {
+                pick({ api.standings(leagueId, season()) }, { DemoProvider.standings(leagueId, season()) })
+            } else {
+                Loaded(DemoProvider.standings(leagueId, season()), true)
+            }
+        Sport.BASKETBALL, Sport.VOLLEYBALL -> Loaded(DemoOther.standings(leagueId, season()), true)
+        else -> Loaded(emptyList(), false)
+    }
+
+    suspend fun racing(sport: Sport): Loaded<RacingData> = when (sport) {
+        Sport.F1 -> pick({ JolpicaProvider.load() }, { DemoRacing.load(Sport.F1) })
+        else -> Loaded(
+            DemoRacing.load(sport), true,
+            if (forceDemo) null else "Live MotoGP data isn't available yet — showing demo data",
+        )
+    }
 }

@@ -58,10 +58,10 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
+fun ScoresScreen(vm: AppViewModel, onOpen: (Match) -> Unit) {
     var filter by rememberSaveable { mutableIntStateOf(0) }
 
-    LaunchedEffect(vm.date) {
+    LaunchedEffect(vm.date, vm.sport) {
         vm.loadMatches(false)
         while (true) {
             delay(30_000)
@@ -76,10 +76,8 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
             else -> true
         }
     }
-    val liveCount = vm.matches.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
 
     Column(Modifier.fillMaxSize()) {
-        AppHeader(liveCount)
         DateStrip(vm.date) { vm.selectDate(it) }
         Row(
             Modifier.padding(horizontal = 12.dp),
@@ -89,9 +87,9 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
             FilterChip(filter == 1, { filter = 1 }, { Text("Live") })
             FilterChip(filter == 2, { filter = 2 }, { Text("Following") })
         }
-        if (vm.demo) {
+        vm.note?.let { n ->
             Text(
-                "Demo data — add an API key in Settings for real matches",
+                n,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -122,7 +120,7 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
 }
 
 @Composable
-private fun AppHeader(liveCount: Int) {
+fun AppHeader(liveCount: Int) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +179,7 @@ private fun DateStrip(selected: LocalDate, onChange: (LocalDate) -> Unit) {
 }
 
 @Composable
-private fun LeagueCard(list: List<Match>, onOpen: (Int) -> Unit) {
+private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -207,13 +205,13 @@ private fun LeagueCard(list: List<Match>, onOpen: (Int) -> Unit) {
         }
         list.forEach { m ->
             HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            MatchRow(m) { onOpen(m.id) }
+            MatchRow(m) { onOpen(m) }
         }
     }
 }
 
 fun statusLabel(m: Match): String = when (m.status) {
-    MatchStatus.LIVE -> "${m.minute ?: ""}'"
+    MatchStatus.LIVE -> m.liveLabel ?: "${m.minute ?: ""}'"
     MatchStatus.HALFTIME -> "HT"
     MatchStatus.FINISHED -> "FT"
     MatchStatus.SCHEDULED -> Instant.ofEpochMilli(m.kickoffMillis)
@@ -238,13 +236,14 @@ private fun MatchRow(m: Match, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(50.dp), horizontalAlignment = Alignment.Start) {
+        Column(Modifier.width(62.dp), horizontalAlignment = Alignment.Start) {
             if (live) LiveDot()
             Text(
                 statusLabel(m),
                 color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
             )
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {

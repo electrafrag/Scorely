@@ -47,6 +47,8 @@ object DemoProvider : SportsProvider {
 
     private class Built(val match: Match, val sim: Sim, val hi: Int, val ai: Int)
 
+    fun isDemoId(id: Int) = id / 1_000_000 in setOf(39, 140, 135, 197)
+
     private fun teamId(league: Int, idx: Int) = league * 100 + idx
     private fun matchId(league: Int, day: Long, pair: Int) = league * 1_000_000 + (day % 100_000).toInt() * 10 + pair
     private fun squad(league: Int, idx: Int): List<String> = surnames.shuffled(Random(teamId(league, idx))).take(11)
@@ -270,7 +272,7 @@ object DemoProvider : SportsProvider {
 
     override suspend fun standings(leagueId: Int, season: Int): List<StandingRow> {
         val r = Random(leagueId * 31 + season)
-        val rows = teams.getValue(leagueId).mapIndexed { i, name ->
+        val rows = (teams[leagueId] ?: teams.getValue(39)).mapIndexed { i, name ->
             val played = 15
             val won = r.nextInt(2, 11)
             val drawn = r.nextInt(0, minOf(6, played - won) + 1)

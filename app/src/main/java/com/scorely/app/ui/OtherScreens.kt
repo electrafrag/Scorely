@@ -44,13 +44,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.scorely.app.AppViewModel
+import com.scorely.app.data.Sport
 
 @Composable
 fun StandingsScreen(vm: AppViewModel) {
-    var selected by remember { mutableStateOf(vm.leagues.first()) }
-    LaunchedEffect(selected, vm.demo) {
+    var selected by remember(vm.sport) { mutableStateOf(vm.leagues.first()) }
+    LaunchedEffect(selected, vm.sport) {
         if (selected !in vm.leagues) selected = vm.leagues.first()
         vm.loadStandings(selected)
+    }
+    val cols = when (vm.sport) {
+        Sport.FOOTBALL -> listOf("P", "W", "D", "L", "GD", "Pts")
+        Sport.BASKETBALL -> listOf("P", "W", "L", "+/-")
+        else -> listOf("P", "W", "L", "Pts")
+    }
+    fun cells(r: com.scorely.app.data.StandingRow): List<String> = when (vm.sport) {
+        Sport.FOOTBALL -> listOf(r.played, r.won, r.drawn, r.lost, r.gd, r.points).map { it.toString() }
+        Sport.BASKETBALL -> listOf(r.played, r.won, r.lost, r.gd).map { it.toString() }
+        else -> listOf(r.played, r.won, r.lost, r.points).map { it.toString() }
     }
     Column(Modifier.fillMaxSize()) {
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -58,10 +69,18 @@ fun StandingsScreen(vm: AppViewModel) {
                 FilterChip(selected = l == selected, onClick = { selected = l }, label = { Text(l.name) })
             }
         }
+        if (vm.standingsError == "demo") {
+            Text(
+                "Demo table",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+        }
         when {
             vm.standingsLoading && vm.standings.isEmpty() ->
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            vm.standingsError != null && vm.standings.isEmpty() ->
+            vm.standingsError != null && vm.standingsError != "demo" && vm.standings.isEmpty() ->
                 Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Text(vm.standingsError ?: "") }
             vm.standings.isEmpty() ->
                 Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) { Text("No table available.") }
@@ -69,8 +88,8 @@ fun StandingsScreen(vm: AppViewModel) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
                     Text("#", Modifier.width(28.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Team", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    listOf("P", "W", "D", "L", "GD", "Pts").forEach {
-                        Text(it, Modifier.width(34.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    cols.forEach {
+                        Text(it, Modifier.width(36.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 HorizontalDivider()
@@ -81,6 +100,7 @@ fun StandingsScreen(vm: AppViewModel) {
                             r.rank > vm.standings.size - 3 -> Color(0xFFEF4444)
                             else -> Color.Transparent
                         }
+                        val values = cells(r)
                         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(4.dp).height(40.dp).background(bar))
                             Text("${r.rank}", Modifier.width(32.dp).padding(start = 12.dp))
@@ -89,8 +109,9 @@ fun StandingsScreen(vm: AppViewModel) {
                                 Spacer(Modifier.width(8.dp))
                                 Text(r.team.name, maxLines = 1)
                             }
-                            listOf(r.played, r.won, r.drawn, r.lost, r.gd).forEach { Text("$it", Modifier.width(34.dp)) }
-                            Text("${r.points}", Modifier.width(34.dp), fontWeight = FontWeight.Bold)
+                            values.forEachIndexed { i, v ->
+                                Text(v, Modifier.width(36.dp), fontWeight = if (i == values.lastIndex) FontWeight.Bold else FontWeight.Normal)
+                            }
                         }
                     }
                 }
@@ -142,13 +163,13 @@ fun SettingsScreen(vm: AppViewModel) {
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            if (vm.demo) "Currently using demo data." else "Currently using live data from API-Football.",
+            "Football and basketball scores and F1 load from free public sources, no key needed. Volleyball and MotoGP use demo data for now.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
             value = key,
             onValueChange = { key = it },
-            label = { Text("API-Football key") },
+            label = { Text("API-Football key (optional)") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -169,8 +190,8 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         Button(onClick = { vm.saveSettings(key, demo, notif) }) { Text("Save") }
         Text(
-            "Get a key at api-football.com (free tier available). Live ball position and shot maps need " +
-                "data the API doesn't provide, so those views are fully populated in demo mode only.",
+            "A key from dashboard.api-football.com adds football lineups, stats and tables. Live ball position " +
+                "and shot maps need data no free API provides, so they're fully populated in demo mode only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
