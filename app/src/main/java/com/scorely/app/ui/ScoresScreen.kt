@@ -60,7 +60,7 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        DateBar(vm.date) { vm.setDate(it) }
+        DateBar(vm.date) { vm.selectDate(it) }
         Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(filter == 0, { filter = 0 }, { Text("All") })
             FilterChip(filter == 1, { filter = 1 }, { Text("Live") })

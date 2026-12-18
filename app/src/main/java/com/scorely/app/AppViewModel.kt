@@ -38,7 +38,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var standingsLoading by mutableStateOf(false); private set
     var standingsError by mutableStateOf<String?>(null); private set
 
-    fun setDate(d: LocalDate) {
+    fun selectDate(d: LocalDate) {
         date = d
         matches = emptyList()
     }
