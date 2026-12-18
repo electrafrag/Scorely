@@ -1,25 +1,36 @@
 package com.scorely.app.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,9 +39,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.scorely.app.AppViewModel
+import com.scorely.app.R
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchStatus
 import kotlinx.coroutines.delay
@@ -38,6 +54,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
@@ -58,10 +76,15 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
             else -> true
         }
     }
+    val liveCount = vm.matches.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
 
     Column(Modifier.fillMaxSize()) {
-        DateBar(vm.date) { vm.selectDate(it) }
-        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppHeader(liveCount)
+        DateStrip(vm.date) { vm.selectDate(it) }
+        Row(
+            Modifier.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             FilterChip(filter == 0, { filter = 0 }, { Text("All") })
             FilterChip(filter == 1, { filter = 1 }, { Text("Live") })
             FilterChip(filter == 2, { filter = 2 }, { Text("Following") })
@@ -71,7 +94,7 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
                 "Demo data — add an API key in Settings for real matches",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
         }
         when {
@@ -79,35 +102,19 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             vm.error != null && vm.matches.isEmpty() ->
                 Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-                    Text(vm.error ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(vm.error ?: "", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             shown.isEmpty() ->
                 Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
                     Text("No matches here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            else -> LazyColumn(Modifier.fillMaxSize()) {
+            else -> LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 shown.groupBy { it.leagueId }.forEach { (leagueId, list) ->
-                    item(key = "league$leagueId") {
-                        Column(
-                            Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            Text(list.first().league, fontWeight = FontWeight.Bold)
-                            if (list.first().country.isNotBlank()) {
-                                Text(
-                                    list.first().country,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    items(list, key = { it.id }) { m ->
-                        MatchRow(m) { onOpen(m.id) }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    }
+                    item(key = "league$leagueId") { LeagueCard(list, onOpen) }
                 }
             }
         }
@@ -115,22 +122,93 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Int) -> Unit) {
 }
 
 @Composable
-private fun DateBar(date: LocalDate, onChange: (LocalDate) -> Unit) {
-    val today = LocalDate.now()
-    val label = when (date) {
-        today -> "Today"
-        today.minusDays(1) -> "Yesterday"
-        today.plusDays(1) -> "Tomorrow"
-        else -> date.format(DateTimeFormatter.ofPattern("EEE d MMM"))
-    }
+private fun AppHeader(liveCount: Int) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        TextButton(onClick = { onChange(date.minusDays(1)) }) { Text("‹") }
-        TextButton(onClick = { onChange(today) }) { Text(label, fontWeight = FontWeight.Bold) }
-        TextButton(onClick = { onChange(date.plusDays(1)) }) { Text("›") }
+        Image(painterResource(R.drawable.ic_logo), contentDescription = "Scorely", modifier = Modifier.size(34.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Scorely", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (liveCount > 0) {
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(LiveRed.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LiveDot()
+                Spacer(Modifier.width(6.dp))
+                Text("$liveCount live", color = LiveRed, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateStrip(selected: LocalDate, onChange: (LocalDate) -> Unit) {
+    val today = LocalDate.now()
+    val days = (-7..7).map { today.plusDays(it.toLong()) }
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = 4)
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(days) { d ->
+            val sel = d == selected
+            Column(
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+                    .clickable { onChange(d) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .width(34.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    if (d == today) "Today" else d.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                Text(
+                    d.dayOfMonth.toString(),
+                    fontWeight = FontWeight.Bold,
+                    color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeagueCard(list: List<Match>, onOpen: (Int) -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LeagueLogo(list.first().leagueLogo, 22.dp)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(list.first().league, fontWeight = FontWeight.Bold)
+                if (list.first().country.isNotBlank()) {
+                    Text(
+                        list.first().country,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        list.forEach { m ->
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            MatchRow(m) { onOpen(m.id) }
+        }
     }
 }
 
@@ -143,30 +221,47 @@ fun statusLabel(m: Match): String = when (m.status) {
 }
 
 @Composable
+fun LiveDot() {
+    val t = rememberInfiniteTransition(label = "live")
+    val a by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "pulse")
+    Box(Modifier.size(8.dp).alpha(a).clip(CircleShape).background(LiveRed))
+}
+
+@Composable
 private fun MatchRow(m: Match, onClick: () -> Unit) {
     val live = m.status == MatchStatus.LIVE || m.status == MatchStatus.HALFTIME
+    val scoreColor = if (live) LiveRed else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            statusLabel(m),
-            modifier = Modifier.width(52.dp),
-            color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(m.home.name)
-            Spacer(Modifier.height(6.dp))
-            Text(m.away.name)
+        Column(Modifier.width(50.dp), horizontalAlignment = Alignment.Start) {
+            if (live) LiveDot()
+            Text(
+                statusLabel(m),
+                color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(m.homeScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = if (live) LiveRed else MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(6.dp))
-            Text(m.awayScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = if (live) LiveRed else MaterialTheme.colorScheme.onSurface)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TeamLogo(m.home, 24.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(m.home.name, maxLines = 1)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TeamLogo(m.away, 24.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(m.away.name, maxLines = 1)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(m.homeScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
+            Text(m.awayScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
         }
     }
 }

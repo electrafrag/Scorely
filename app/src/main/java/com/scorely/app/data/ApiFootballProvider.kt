@@ -75,13 +75,14 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
             leagueId = lg.getInt("id"),
             league = lg.getString("name"),
             country = lg.optString("country", ""),
-            home = Team(home.getInt("id"), home.getString("name")),
-            away = Team(away.getInt("id"), away.getString("name")),
+            home = Team(home.getInt("id"), home.getString("name"), home.optString("logo").ifBlank { null }),
+            away = Team(away.getInt("id"), away.getString("name"), away.optString("logo").ifBlank { null }),
             homeScore = if (goals.isNull("home")) null else goals.getInt("home"),
             awayScore = if (goals.isNull("away")) null else goals.getInt("away"),
             status = status(st.optString("short")),
             minute = if (st.isNull("elapsed")) null else st.getInt("elapsed"),
             kickoffMillis = fx.getLong("timestamp") * 1000,
+            leagueLogo = lg.optString("logo").ifBlank { null },
         )
     }
 
@@ -181,7 +182,7 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
                 val all = it.getJSONObject("all")
                 val t = it.getJSONObject("team")
                 StandingRow(
-                    it.getInt("rank"), Team(t.getInt("id"), t.getString("name")),
+                    it.getInt("rank"), Team(t.getInt("id"), t.getString("name"), t.optString("logo").ifBlank { null }),
                     all.getInt("played"), all.getInt("win"), all.getInt("draw"), all.getInt("lose"),
                     it.getInt("goalsDiff"), it.getInt("points"),
                 )

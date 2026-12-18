@@ -17,13 +17,15 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("notifications", false)
         set(v) = sp.edit().putBoolean("notifications", v).apply()
 
-    /** Followed teams: team id -> name. */
-    var followed: Map<Int, String>
+    /** Followed teams by id. */
+    var followed: Map<Int, Team>
         get() = (sp.getStringSet("followed", emptySet()) ?: emptySet()).mapNotNull { s ->
-            val i = s.indexOf('|')
-            if (i < 0) null else s.substring(0, i).toIntOrNull()?.let { it to s.substring(i + 1) }
+            val p = s.split('|', limit = 3)
+            val id = p.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+            val name = p.getOrNull(1) ?: return@mapNotNull null
+            id to Team(id, name, p.getOrNull(2)?.ifBlank { null })
         }.toMap()
-        set(v) = sp.edit().putStringSet("followed", v.map { "${it.key}|${it.value}" }.toSet()).apply()
+        set(v) = sp.edit().putStringSet("followed", v.values.map { "${it.id}|${it.name}|${it.logo ?: ""}" }.toSet()).apply()
 
     /** Last seen "score|status" per match, used by the background worker to detect goals. */
     var lastStates: Map<Int, String>

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,7 +84,11 @@ fun StandingsScreen(vm: AppViewModel) {
                         Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(4.dp).height(40.dp).background(bar))
                             Text("${r.rank}", Modifier.width(32.dp).padding(start = 12.dp))
-                            Text(r.team.name, Modifier.weight(1f))
+                            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                TeamLogo(r.team, 22.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(r.team.name, maxLines = 1)
+                            }
                             listOf(r.played, r.won, r.drawn, r.lost, r.gd).forEach { Text("$it", Modifier.width(34.dp)) }
                             Text("${r.points}", Modifier.width(34.dp), fontWeight = FontWeight.Bold)
                         }
@@ -109,8 +114,12 @@ fun FollowingScreen(vm: AppViewModel) {
             LazyColumn(Modifier.padding(top = 8.dp)) {
                 items(vm.followed.entries.toList(), key = { it.key }) { e ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("★ ${e.value}", Modifier.weight(1f))
-                        TextButton(onClick = { vm.toggleFollow(com.scorely.app.data.Team(e.key, e.value)) }) { Text("Remove") }
+                        Row(Modifier.weight(1f).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TeamLogo(e.value, 34.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(e.value.name, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = { vm.toggleFollow(e.value) }) { Text("Remove") }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }

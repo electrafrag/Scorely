@@ -98,7 +98,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleFollow(team: Team) {
         val next = followed.toMutableMap()
-        if (next.containsKey(team.id)) next.remove(team.id) else next[team.id] = team.name
+        if (next.containsKey(team.id)) next.remove(team.id) else next[team.id] = team
         followed = next
         prefs.followed = next
     }

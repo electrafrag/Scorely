@@ -5,7 +5,7 @@ import java.time.LocalDate
 enum class MatchStatus { SCHEDULED, LIVE, HALFTIME, FINISHED }
 enum class Side { HOME, AWAY }
 
-data class Team(val id: Int, val name: String)
+data class Team(val id: Int, val name: String, val logo: String? = null)
 data class LeagueInfo(val id: Int, val name: String)
 
 data class Match(
@@ -20,6 +20,7 @@ data class Match(
     val status: MatchStatus,
     val minute: Int?,
     val kickoffMillis: Long,
+    val leagueLogo: String? = null,
 )
 
 enum class EventType { GOAL, PENALTY_GOAL, OWN_GOAL, YELLOW, RED, SUB }

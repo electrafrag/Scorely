@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -104,35 +110,51 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MatchHeader(m: Match, followed: Map<Int, String>, onFollow: (Team) -> Unit, onBack: () -> Unit) {
+private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> Unit, onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(12.dp),
+            .background(Brush.verticalGradient(listOf(Color(0xFF22335C), MaterialTheme.colorScheme.background)))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onBack) { Text("←") }
+            LeagueLogo(m.leagueLogo, 20.dp)
+            Spacer(Modifier.width(8.dp))
             Text(
                 "${m.league} · ${m.country}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TeamBlock(m.home, followed.containsKey(m.home.id), { onFollow(m.home) }, Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val live = m.status == MatchStatus.LIVE || m.status == MatchStatus.HALFTIME
                 Text(
                     "${m.homeScore ?: "-"} : ${m.awayScore ?: "-"}",
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(
-                    statusLabel(m),
-                    color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (live) LiveRed.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (live) {
+                        LiveDot()
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        statusLabel(m),
+                        color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
             TeamBlock(m.away, followed.containsKey(m.away.id), { onFollow(m.away) }, Modifier.weight(1f))
         }
@@ -142,8 +164,12 @@ private fun MatchHeader(m: Match, followed: Map<Int, String>, onFollow: (Team) -
 @Composable
 private fun TeamBlock(team: Team, isFollowed: Boolean, onFollow: () -> Unit, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        TeamLogo(team, 60.dp)
+        Spacer(Modifier.height(8.dp))
         Text(team.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        TextButton(onClick = onFollow) { Text(if (isFollowed) "★ Following" else "☆ Follow") }
+        TextButton(onClick = onFollow) {
+            Text(if (isFollowed) "★ Following" else "☆ Follow", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
