@@ -1,0 +1,35 @@
+package com.scorely.app.data
+
+import android.content.Context
+
+class Prefs(context: Context) {
+    private val sp = context.applicationContext.getSharedPreferences("scorely", Context.MODE_PRIVATE)
+
+    var apiKey: String
+        get() = sp.getString("api_key", "") ?: ""
+        set(v) = sp.edit().putString("api_key", v.trim()).apply()
+
+    var forceDemo: Boolean
+        get() = sp.getBoolean("force_demo", false)
+        set(v) = sp.edit().putBoolean("force_demo", v).apply()
+
+    var notifications: Boolean
+        get() = sp.getBoolean("notifications", false)
+        set(v) = sp.edit().putBoolean("notifications", v).apply()
+
+    /** Followed teams: team id -> name. */
+    var followed: Map<Int, String>
+        get() = (sp.getStringSet("followed", emptySet()) ?: emptySet()).mapNotNull { s ->
+            val i = s.indexOf('|')
+            if (i < 0) null else s.substring(0, i).toIntOrNull()?.let { it to s.substring(i + 1) }
+        }.toMap()
+        set(v) = sp.edit().putStringSet("followed", v.map { "${it.key}|${it.value}" }.toSet()).apply()
+
+    /** Last seen "score|status" per match, used by the background worker to detect goals. */
+    var lastStates: Map<Int, String>
+        get() = (sp.getStringSet("last_states", emptySet()) ?: emptySet()).mapNotNull { s ->
+            val i = s.indexOf('=')
+            if (i < 0) null else s.substring(0, i).toIntOrNull()?.let { it to s.substring(i + 1) }
+        }.toMap()
+        set(v) = sp.edit().putStringSet("last_states", v.map { "${it.key}=${it.value}" }.toSet()).apply()
+}

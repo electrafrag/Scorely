@@ -1,0 +1,273 @@
+package com.scorely.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.scorely.app.AppViewModel
+import com.scorely.app.data.EventType
+import com.scorely.app.data.Lineup
+import com.scorely.app.data.Match
+import com.scorely.app.data.MatchDetail
+import com.scorely.app.data.MatchEvent
+import com.scorely.app.data.MatchStatus
+import com.scorely.app.data.Shot
+import com.scorely.app.data.Side
+import com.scorely.app.data.Team
+import kotlinx.coroutines.delay
+
+@Composable
+fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
+    LaunchedEffect(id) {
+        vm.openDetail(id)
+        while (true) {
+            val live = vm.detail?.match?.status == MatchStatus.LIVE
+            delay(if (live) 6_000 else 30_000)
+            vm.loadDetail(id)
+        }
+    }
+    DisposableEffect(id) { onDispose { vm.closeDetail() } }
+
+    val d = vm.detail
+    var tab by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(d?.match?.id) {
+        if (d != null && tab == -1) {
+            tab = if (d.match.status == MatchStatus.LIVE) 0 else 1
+        }
+    }
+    var selectedShot by remember { mutableStateOf<Pair<Shot, String>?>(null) }
+
+    Scaffold { inner ->
+        Column(Modifier.fillMaxSize().padding(inner)) {
+            if (d == null) {
+                TextButton(onClick = onBack) { Text("← Back") }
+                Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
+                val titles = listOf("Live", "Events", "Shots", "Stats", "Lineups")
+                ScrollableTabRow(selectedTabIndex = tab.coerceAtLeast(0), edgePadding = 8.dp) {
+                    titles.forEachIndexed { i, t ->
+                        Tab(selected = tab.coerceAtLeast(0) == i, onClick = { tab = i }, text = { Text(t) })
+                    }
+                }
+                when (tab.coerceAtLeast(0)) {
+                    0 -> LiveTab(d)
+                    1 -> EventsTab(d) { shot, team -> selectedShot = shot to team }
+                    2 -> ShotMapTab(d)
+                    3 -> StatsTab(d)
+                    else -> LineupsTab(d)
+                }
+            }
+        }
+    }
+
+    selectedShot?.let { (shot, team) ->
+        AlertDialog(
+            onDismissRequest = { selectedShot = null },
+            confirmButton = { TextButton(onClick = { selectedShot = null }) { Text("Close") } },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { ShotDetailCard(shot, team) } },
+        )
+    }
+}
+
+@Composable
+private fun MatchHeader(m: Match, followed: Map<Int, String>, onFollow: (Team) -> Unit, onBack: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onBack) { Text("←") }
+            Text(
+                "${m.league} · ${m.country}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            TeamBlock(m.home, followed.containsKey(m.home.id), { onFollow(m.home) }, Modifier.weight(1f))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val live = m.status == MatchStatus.LIVE || m.status == MatchStatus.HALFTIME
+                Text(
+                    "${m.homeScore ?: "-"} : ${m.awayScore ?: "-"}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    statusLabel(m),
+                    color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            TeamBlock(m.away, followed.containsKey(m.away.id), { onFollow(m.away) }, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun TeamBlock(team: Team, isFollowed: Boolean, onFollow: () -> Unit, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(team.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        TextButton(onClick = onFollow) { Text(if (isFollowed) "★ Following" else "☆ Follow") }
+    }
+}
+
+@Composable
+private fun LiveTab(d: MatchDetail) {
+    val live = d.match.status == MatchStatus.LIVE
+    val pitch = d.pitch
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when {
+            pitch != null -> {
+                LivePitch(d.match, pitch)
+                PitchHint("Updates every few seconds while the match is live.")
+            }
+            live -> PitchHint(
+                "Live ball position isn't available from your data provider. " +
+                    "Switch to demo data in Settings to preview the live pitch.",
+            )
+            else -> PitchHint("The live pitch view is shown while a match is being played.")
+        }
+        d.events.takeLast(3).reversed().forEach { EventRow(d, it, null) }
+    }
+}
+
+private fun eventIcon(t: EventType) = when (t) {
+    EventType.GOAL, EventType.PENALTY_GOAL -> "⚽"
+    EventType.OWN_GOAL -> "⚽ (OG)"
+    EventType.YELLOW -> "🟨"
+    EventType.RED -> "🟥"
+    EventType.SUB -> "🔁"
+}
+
+@Composable
+private fun EventRow(d: MatchDetail, e: MatchEvent, onGoal: ((Shot, String) -> Unit)?) {
+    val shot = e.shotId?.let { id -> d.shots.firstOrNull { it.id == id } }
+    val home = e.side == Side.HOME
+    val team = if (home) d.match.home.name else d.match.away.name
+    val tappable = onGoal != null && shot != null
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(enabled = tappable) { if (shot != null) onGoal?.invoke(shot, team) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (home) Text("${e.minute}'", Modifier.width(40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "${eventIcon(e.type)} ${e.player}" + if (tappable) "  📍" else "",
+            Modifier.weight(1f),
+            textAlign = if (home) TextAlign.Start else TextAlign.End,
+        )
+        if (!home) Text("${e.minute}'", Modifier.width(40.dp), textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun EventsTab(d: MatchDetail, onGoal: (Shot, String) -> Unit) {
+    if (d.events.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+            Text("No events yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize()) {
+        if (d.hasShotData) {
+            item {
+                PitchHint("Tap a goal marked 📍 to see where it was shot from and where it went in.")
+            }
+        }
+        items(d.events.reversed()) { EventRow(d, it, onGoal) }
+    }
+}
+
+@Composable
+private fun StatsTab(d: MatchDetail) {
+    if (d.stats.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+            Text("No stats yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        d.stats.forEach { s ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(s.home, fontWeight = FontWeight.Bold)
+                    Text(s.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.away, fontWeight = FontWeight.Bold)
+                }
+                LinearProgressIndicator(
+                    progress = { s.homeShare },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = HomeColor,
+                    trackColor = AwayColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LineupsTab(d: MatchDetail) {
+    if (d.homeLineup == null && d.awayLineup == null) {
+        Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
+            Text("Lineups aren't available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        return
+    }
+    Row(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        LineupColumn(d.match.home.name, d.homeLineup, Modifier.weight(1f))
+        LineupColumn(d.match.away.name, d.awayLineup, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun LineupColumn(name: String, lineup: Lineup?, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(name, fontWeight = FontWeight.Bold)
+        if (lineup == null) {
+            Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (lineup.formation.isNotBlank()) {
+                Text(lineup.formation, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            }
+            lineup.players.forEach { Text("${it.number}  ${it.name}  ${it.pos}", style = MaterialTheme.typography.bodyMedium) }
+        }
+    }
+}
