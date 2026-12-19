@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -93,8 +94,12 @@ private fun App(vm: AppViewModel) {
         )
     }
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0D12), contentColor = Color.White) {
     Box(Modifier.fillMaxSize()) {
-        AnimatedBackdrop(vm.backdropColors)
+        Box(Modifier.fillMaxWidth().height(300.dp)) {
+            AnimatedBackdrop(vm.backdropColors)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0B0D12)))))
+        }
         NavHost(nav, startDestination = "home") {
             composable("home") { HomeScreen(vm) { nav.navigate("match/${it.id}") } }
             composable("league/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->
@@ -113,6 +118,7 @@ private fun App(vm: AppViewModel) {
                 MatchScreen(vm, entry.arguments!!.getInt("id")) { nav.popBackStack() }
             }
         }
+    }
     }
     }
 }
