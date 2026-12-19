@@ -116,6 +116,6 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
         }
     }
     if (showPalette) {
-        PaletteDialog(vm.paletteIndex, vm.hue, { vm.setPalette(it) }, { vm.setHue(it) }) { showPalette = false }
+        PaletteDialog(vm.paletteIndex, vm.hue, { vm.setPalette(it) }, { vm.updateHue(it) }) { showPalette = false }
     }
 }

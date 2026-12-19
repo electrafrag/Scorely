@@ -62,7 +62,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.palette = i
     }
 
-    fun setHue(h: Float) {
+    fun updateHue(h: Float) {
         hue = h
         paletteIndex = Palettes.CUSTOM
         prefs.hue = h
