@@ -183,20 +183,21 @@ private fun DateStrip(selected: LocalDate, onChange: (LocalDate) -> Unit) {
 
 @Composable
 private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
+    val liveCount = list.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LeagueLogo(list.first().leagueLogo, 22.dp)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(list.first().league, fontWeight = FontWeight.Bold)
+            LeagueLogo(list.first().leagueLogo, 26.dp)
+            Spacer(Modifier.width(11.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(list.first().league, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 if (list.first().country.isNotBlank()) {
                     Text(
                         list.first().country,
@@ -205,9 +206,32 @@ private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
                     )
                 }
             }
+            if (liveCount > 0) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(LiveRed.copy(alpha = 0.16f))
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    LiveDot()
+                    Spacer(Modifier.width(6.dp))
+                    Text("$liveCount LIVE", color = LiveRed, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                }
+            } else {
+                Text(
+                    "${list.size} MATCH${if (list.size == 1) "" else "ES"}",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         list.forEach { m ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                thickness = 1.dp,
+            )
             MatchRow(m) { onOpen(m) }
         }
     }
@@ -236,35 +260,58 @@ private fun MatchRow(m: Match, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.width(62.dp), horizontalAlignment = Alignment.Start) {
-            if (live) LiveDot()
+        Column(
+            Modifier.width(58.dp),
+            horizontalAlignment = Alignment.Start,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            if (live) {
+                LiveDot()
+                Spacer(Modifier.height(4.dp))
+            }
             Text(
                 statusLabel(m),
                 color = if (live) LiveRed else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (live) FontWeight.Bold else FontWeight.Normal,
-                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (live) FontWeight.Bold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 2,
             )
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamLogo(m.home, 24.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(m.home.name, maxLines = 1)
+                TeamLogo(m.home, 27.dp)
+                Spacer(Modifier.width(11.dp))
+                Text(
+                    m.home.name,
+                    maxLines = 1,
+                    fontWeight = if ((m.homeScore ?: -1) > (m.awayScore ?: -1)) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TeamLogo(m.away, 24.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(m.away.name, maxLines = 1)
+                TeamLogo(m.away, 27.dp)
+                Spacer(Modifier.width(11.dp))
+                Text(
+                    m.away.name,
+                    maxLines = 1,
+                    fontWeight = if ((m.awayScore ?: -1) > (m.homeScore ?: -1)) FontWeight.Bold else FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
             m.odds?.let { if (m.status != MatchStatus.FINISHED) OddsChips(it) }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(m.homeScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
-            Text(m.awayScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Text(m.homeScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor, style = MaterialTheme.typography.titleMedium)
+            Text(m.awayScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

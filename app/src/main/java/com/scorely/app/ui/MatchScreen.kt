@@ -128,7 +128,7 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)))
+            .background(Brush.verticalGradient(listOf(Color(0xF51A2030), Color(0xD91A2030), Color(0xB31A2030))))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
