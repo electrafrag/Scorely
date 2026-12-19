@@ -72,7 +72,7 @@ data class MatchEvent(
 data class StatLine(val label: String, val home: String, val away: String, val homeShare: Float)
 
 data class LineupPlayer(val number: Int, val name: String, val pos: String, val id: Int = 0)
-data class Lineup(val formation: String, val players: List<LineupPlayer>)
+data class Lineup(val formation: String, val players: List<LineupPlayer>, val bench: List<LineupPlayer> = emptyList(), val coach: String? = null)
 
 enum class ShotOutcome { GOAL, SAVED, POST, MISSED, BLOCKED }
 
@@ -123,7 +123,16 @@ data class MatchDetail(
     val hasShotData: Boolean,
     val lineupsExpected: Boolean = false,
     val bookmakers: List<BookOdds> = emptyList(),
+    /** Match rating per player id (API-Sports), only when the match has started. */
+    val ratings: Map<Int, Double> = emptyMap(),
+    val h2h: List<Match> = emptyList(),
+    val markets: List<OddsMarket> = emptyList(),
+    /** Explains where an expected lineup came from. */
+    val lineupNote: String? = null,
 )
+
+/** Best available price per outcome across bookmakers. */
+data class OddsMarket(val name: String, val outcomes: List<Pair<String, Double>>)
 
 data class BookOdds(val name: String, val home: Double?, val draw: Double?, val away: Double?)
 

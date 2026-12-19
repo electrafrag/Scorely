@@ -66,8 +66,8 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Match) -> Unit) {
     LaunchedEffect(vm.date, vm.sport) {
         vm.loadMatches(false)
         while (true) {
-            delay(30_000)
-            vm.loadMatches(true)
+            delay(60_000)
+            if (vm.matches.any { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }) vm.loadMatches(true)
         }
     }
 

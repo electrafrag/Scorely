@@ -24,6 +24,9 @@ import java.time.ZoneId
 class ApiFootballProvider(private val key: String) : SportsProvider {
 
     companion object {
+        /** Short-lived response cache shared by all instances; protects the free plan's daily quota. */
+        private val memo = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, JSONObject>>()
+
         /** Most-watched competitions first (API-Football league ids). */
         private val FAMOUS = listOf(2, 3, 848, 39, 140, 135, 78, 61, 1, 4, 5, 9, 45, 48, 143, 137, 81, 66, 94, 88, 203, 197, 253, 71, 128, 13, 11)
         fun famousRank(id: Int): Int = FAMOUS.indexOf(id).let { if (it < 0) 1000 else it }
@@ -42,7 +45,14 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
         )
     }
 
-    private suspend fun get(path: String): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun get(path: String, ttlMs: Long = 0): JSONObject {
+        if (ttlMs > 0) memo[path]?.let { if (System.currentTimeMillis() - it.first < ttlMs) return it.second }
+        val r = fetch(path)
+        if (ttlMs > 0) memo[path] = System.currentTimeMillis() to r
+        return r
+    }
+
+    private suspend fun fetch(path: String): JSONObject = withContext(Dispatchers.IO) {
         val c = URL("https://v3.football.api-sports.io/$path").openConnection() as HttpURLConnection
         c.setRequestProperty("x-apisports-key", key)
         c.connectTimeout = 10_000
@@ -60,7 +70,7 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
         }
     }
 
-    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+    private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
     internal fun status(short: String) = when (short) {
         "1H", "2H", "ET", "P", "LIVE", "INT" -> MatchStatus.LIVE
@@ -95,31 +105,73 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
 
     override suspend fun matches(date: LocalDate): List<Match> {
         val tz = ZoneId.systemDefault().id
-        return get("fixtures?date=$date&timezone=$tz").getJSONArray("response").objects()
+        return get("fixtures?date=$date&timezone=$tz", 60_000).getJSONArray("response").objects()
             .map { parseMatch(it) }
             .sortedWith(compareBy({ famousRank(it.leagueId) }, { it.country }, { it.league }, { it.kickoffMillis }))
     }
 
     override suspend fun detail(matchId: Int): MatchDetail = coroutineScope {
-        val fixture = async { get("fixtures?id=$matchId") }
-        val events = async { get("fixtures/events?fixture=$matchId") }
-        val stats = async { runCatching { get("fixtures/statistics?fixture=$matchId") }.getOrNull() }
-        val lineups = async { runCatching { get("fixtures/lineups?fixture=$matchId") }.getOrNull() }
-        val oddsCall = async { runCatching { get("odds?fixture=$matchId") }.getOrNull() }
+        val first = get("fixtures?id=$matchId", 20_000)
+        val match0 = parseMatch(first.getJSONArray("response").getJSONObject(0))
+        val live = match0.status == MatchStatus.LIVE || match0.status == MatchStatus.HALFTIME
+        val done = match0.status == MatchStatus.FINISHED
+        val ttl = if (live) 25_000L else if (done) 24 * 3_600_000L else 30 * 60_000L
+        val started = live || done
 
-        val match = parseMatch(fixture.await().getJSONArray("response").getJSONObject(0))
+        val events = async { get("fixtures/events?fixture=$matchId", ttl) }
+        val stats = async { runCatching { get("fixtures/statistics?fixture=$matchId", ttl) }.getOrNull() }
+        val lineups = async { runCatching { get("fixtures/lineups?fixture=$matchId", if (live) 60_000 else ttl) }.getOrNull() }
+        val oddsCall = async { runCatching { get("odds?fixture=$matchId", 30 * 60_000) }.getOrNull() }
+        val ratingsCall = async { if (started) runCatching { get("fixtures/players?fixture=$matchId", if (live) 60_000 else ttl) }.getOrNull() else null }
+        val h2hCall = async { runCatching { get("fixtures/headtohead?h2h=${match0.home.id}-${match0.away.id}&last=6", 24 * 3_600_000L) }.getOrNull() }
+
+        val match = match0
         val evList = events.await().getJSONArray("response").objects().mapNotNull { parseEvent(it, match) }
-        val lines = lineups.await()?.getJSONArray("response")?.objects().orEmpty()
+        var lines = lineups.await()?.getJSONArray("response")?.objects().orEmpty()
+        var note: String? = null
+        var expected = false
+        if (lines.isEmpty() && match.status == MatchStatus.SCHEDULED) {
+            // No official lineup yet: use each team's most recent starting XI as a "likely" lineup.
+            val likely = listOf(match.home, match.away).map { t ->
+                async {
+                    runCatching {
+                        val last = get("fixtures?team=${t.id}&last=1", 6 * 3_600_000L).getJSONArray("response").objects().firstOrNull()
+                        val fid = last?.getJSONObject("fixture")?.getInt("id") ?: return@runCatching null
+                        get("fixtures/lineups?fixture=$fid", 24 * 3_600_000L).getJSONArray("response").objects()
+                            .firstOrNull { it.getJSONObject("team").getInt("id") == t.id }
+                    }.getOrNull()
+                }
+            }.mapNotNull { it.await() }
+            if (likely.isNotEmpty()) {
+                lines = likely
+                expected = true
+                note = "Likely XI: each team's starting lineup from its previous match. Not official; the real lineup appears about an hour before kick-off."
+            }
+        }
         fun lineupFor(teamId: Int): Lineup? = lines.firstOrNull { it.getJSONObject("team").getInt("id") == teamId }?.let {
+            fun pl(arr: JSONArray?) = arr.objects().map { p ->
+                val pl = p.getJSONObject("player")
+                LineupPlayer(pl.optInt("number"), pl.optString("name"), pl.optString("pos"), pl.optInt("id"))
+            }
             Lineup(
                 it.optString("formation", ""),
-                it.getJSONArray("startXI").objects().map { p ->
-                    val pl = p.getJSONObject("player")
-                    LineupPlayer(pl.optInt("number"), pl.optString("name"), pl.optString("pos"), pl.optInt("id"))
-                },
+                pl(it.optJSONArray("startXI")),
+                pl(it.optJSONArray("substitutes")),
+                it.optJSONObject("coach")?.optString("name")?.ifBlank { null },
             )
         }
-        val books = parseBooks(oddsCall.await())
+        val ratings = HashMap<Int, Double>()
+        ratingsCall.await()?.optJSONArray("response").objects().forEach { team ->
+            team.optJSONArray("players").objects().forEach { p ->
+                val id = p.getJSONObject("player").optInt("id")
+                val r = p.optJSONArray("statistics")?.optJSONObject(0)?.optJSONObject("games")?.optString("rating")?.toDoubleOrNull()
+                if (r != null) ratings[id] = r
+            }
+        }
+        val h2h = h2hCall.await()?.optJSONArray("response").objects().mapNotNull { runCatching { parseMatch(it) }.getOrNull() }
+            .filter { it.status == MatchStatus.FINISHED }.sortedByDescending { it.kickoffMillis }
+        val oddsRoot = oddsCall.await()
+        val books = parseBooks(oddsRoot)
         val shown = if (match.odds == null && books.isNotEmpty()) {
             match.copy(odds = Odds(books[0].name, books[0].home, books[0].draw, books[0].away))
         } else match
@@ -132,8 +184,34 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
             shots = emptyList(),
             pitch = pitchFromEvents(match, evList),
             hasShotData = false,
+            lineupsExpected = expected,
             bookmakers = books,
+            ratings = ratings,
+            h2h = h2h,
+            markets = parseMarkets(oddsRoot),
+            lineupNote = note,
         )
+    }
+
+    /** Over/under 2.5, both teams to score and double chance: best price across bookmakers. */
+    private fun parseMarkets(root: JSONObject?): List<OddsMarket> {
+        val books = root?.optJSONArray("response")?.optJSONObject(0)?.optJSONArray("bookmakers") ?: return emptyList()
+        val wanted = mapOf(5 to "Goals Over/Under 2.5", 8 to "Both teams to score", 12 to "Double chance")
+        val best = LinkedHashMap<Int, LinkedHashMap<String, Double>>()
+        books.objects().forEach { b ->
+            b.optJSONArray("bets").objects().forEach { bet ->
+                val id = bet.optInt("id")
+                if (id !in wanted) return@forEach
+                bet.optJSONArray("values").objects().forEach { v ->
+                    val label = v.optString("value")
+                    if (id == 5 && label != "Over 2.5" && label != "Under 2.5") return@forEach
+                    val odd = v.optString("odd").toDoubleOrNull() ?: return@forEach
+                    val m = best.getOrPut(id) { LinkedHashMap() }
+                    if (odd > (m[label] ?: 0.0)) m[label] = odd
+                }
+            }
+        }
+        return wanted.mapNotNull { (id, name) -> best[id]?.takeIf { it.isNotEmpty() }?.let { OddsMarket(name, it.toList()) } }
     }
 
     private fun parseBooks(root: JSONObject?): List<BookOdds> {
