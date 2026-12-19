@@ -81,7 +81,7 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "backdrop")
     val phase by t.animateFloat(
         0f, (2 * PI).toFloat(),
-        infiniteRepeatable(tween(45_000, easing = LinearEasing), RepeatMode.Restart),
+        infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
         label = "phase",
     )
     val c0 by animateColorAsState(colors[0], tween(1200), label = "c0")
@@ -106,12 +106,12 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            blob(c0, w * (0.15f + 0.25f * sin(phase)), h * (0.15f + 0.1f * cos(phase)), w * 0.75f, h * 0.28f)
-            blob(c1, w * (0.9f - 0.25f * sin(phase + 1f)), h * (0.42f + 0.1f * sin(phase * 2f)), w * 0.7f, h * 0.3f)
-            blob(c2, w * (0.2f + 0.3f * cos(phase + 2f)), h * (0.75f + 0.08f * sin(phase)), w * 0.8f, h * 0.28f)
-            blob(c3, w * (0.8f + 0.2f * sin(phase * 2f)), h * (1.0f + 0.05f * cos(phase)), w * 0.7f, h * 0.25f)
+            blob(c0, w * (0.15f + 0.32f * sin(phase)), h * (0.18f + 0.14f * cos(phase)), w * 0.75f, h * 0.28f)
+            blob(c1, w * (0.9f - 0.32f * sin(phase + 1f)), h * (0.42f + 0.14f * sin(phase * 2f)), w * 0.7f, h * 0.3f)
+            blob(c2, w * (0.2f + 0.36f * cos(phase + 2f)), h * (0.75f + 0.12f * sin(phase)), w * 0.8f, h * 0.28f)
+            blob(c3, w * (0.8f + 0.28f * sin(phase * 2f)), h * (1.0f + 0.08f * cos(phase)), w * 0.7f, h * 0.25f)
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.56f)))
     }
 }
 
