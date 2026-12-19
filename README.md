@@ -1,6 +1,14 @@
 # Scorely
 
-A SofaScore-style football app for Android, built with Kotlin and Jetpack Compose.
+A SofaScore-style multi-sport app for Android (football, basketball, volleyball, Formula 1, MotoGP), built with Kotlin and Jetpack Compose.
+
+## What is new in 0.3
+
+- Instagram-style layout: story-circle sport selector and an icon-only bottom bar
+- Animated colour-drifting background (Apple Music style); tap 🎨 to pick a palette or dial in a custom hue
+- Odds tab on every match (decimal odds, implied chances) when the free feed has them, plus 1 / X / 2 chips in the list
+- Lineups drawn on a pitch (confirmed XI from the feed when published; predicted lineups in demo mode)
+- News tab with headlines that open in the browser
 
 ## Features
 

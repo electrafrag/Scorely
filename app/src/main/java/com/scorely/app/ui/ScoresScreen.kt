@@ -45,6 +45,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.scorely.app.data.Odds
 import com.scorely.app.AppViewModel
 import com.scorely.app.R
 import com.scorely.app.data.Match
@@ -120,7 +122,7 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Match) -> Unit) {
 }
 
 @Composable
-fun AppHeader(liveCount: Int) {
+fun AppHeader(liveCount: Int, onPalette: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -138,6 +140,7 @@ fun AppHeader(liveCount: Int) {
                 Text("$liveCount live", color = LiveRed, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
             }
         }
+        Text("🎨", Modifier.clickable(onClick = onPalette).padding(start = 12.dp, top = 4.dp, bottom = 4.dp), fontSize = 22.sp)
     }
 }
 
@@ -257,10 +260,35 @@ private fun MatchRow(m: Match, onClick: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Text(m.away.name, maxLines = 1)
             }
+            m.odds?.let { if (m.status != MatchStatus.FINISHED) OddsChips(it) }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(m.homeScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
             Text(m.awayScore?.toString() ?: "–", fontWeight = FontWeight.Bold, color = scoreColor)
         }
+    }
+}
+
+@Composable
+private fun OddsChips(o: Odds) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        o.home?.let { OddChip("1", it) }
+        o.draw?.let { OddChip("X", it) }
+        o.away?.let { OddChip("2", it) }
+    }
+}
+
+@Composable
+private fun OddChip(label: String, v: Double) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(4.dp))
+        Text("%.2f".format(v), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
     }
 }

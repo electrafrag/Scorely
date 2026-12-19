@@ -39,7 +39,7 @@ object EspnProvider {
 
     fun knows(id: Int) = matchCache.containsKey(id)
 
-    private suspend fun getJson(url: String): JSONObject = withContext(Dispatchers.IO) {
+    internal suspend fun getJson(url: String): JSONObject = withContext(Dispatchers.IO) {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 15_000
@@ -66,7 +66,62 @@ object EspnProvider {
     suspend fun detail(id: Int): MatchDetail {
         origin[id]?.let { (f, d) -> runCatching { fetch(f, d) } }
         val m = matchCache[id] ?: throw IOException("Match not found")
-        return MatchDetail(m, eventCache[id].orEmpty(), emptyList(), null, null, emptyList(), null, false)
+        var homeLineup: Lineup? = null
+        var awayLineup: Lineup? = null
+        val f = origin[id]?.first
+        if (f != null && f.sport == Sport.FOOTBALL) {
+            val root = runCatching {
+                getJson("https://site.api.espn.com/apis/site/v2/sports/${f.path}/summary?event=$id")
+            }.getOrNull()
+            val rosters = root?.optJSONArray("rosters")
+            for (i in 0 until (rosters?.length() ?: 0)) {
+                val r = rosters!!.getJSONObject(i)
+                val lineup = parseRoster(r) ?: continue
+                if (r.optString("homeAway") == "home") homeLineup = lineup else awayLineup = lineup
+            }
+        }
+        return MatchDetail(m, eventCache[id].orEmpty(), emptyList(), homeLineup, awayLineup, emptyList(), null, false)
+    }
+
+    private fun parseRoster(r: JSONObject): Lineup? {
+        val arr = r.optJSONArray("roster") ?: return null
+        val players = (0 until arr.length()).mapNotNull { i ->
+            val p = arr.optJSONObject(i) ?: return@mapNotNull null
+            if (!p.optBoolean("starter")) return@mapNotNull null
+            LineupPlayer(
+                p.optString("jersey").toIntOrNull() ?: 0,
+                p.optJSONObject("athlete")?.optString("displayName").orEmpty(),
+                p.optJSONObject("position")?.optString("abbreviation").orEmpty(),
+            )
+        }
+        return if (players.isEmpty()) null else Lineup(r.optString("formation"), players)
+    }
+
+    private fun americanToDecimal(v: Double): Double? = when {
+        v > 0 -> 1.0 + v / 100.0
+        v < 0 -> 1.0 + 100.0 / -v
+        else -> null
+    }
+
+    private fun moneyLine(o: JSONObject?): Double? {
+        o ?: return null
+        val v = when (val raw = o.opt("moneyLine")) {
+            is Number -> raw.toDouble()
+            is String -> raw.toDoubleOrNull()
+            else -> null
+        } ?: return null
+        return americanToDecimal(v)?.let { Math.round(it * 100) / 100.0 }
+    }
+
+    private fun parseOdds(comp: JSONObject): Odds? {
+        val od = comp.optJSONArray("odds")?.optJSONObject(0) ?: return null
+        val home = moneyLine(od.optJSONObject("homeTeamOdds"))
+        val away = moneyLine(od.optJSONObject("awayTeamOdds"))
+        val draw = moneyLine(od.optJSONObject("drawOdds"))
+        val ou = od.optDouble("overUnder").takeIf { !it.isNaN() }
+        val line = od.optString("details").ifBlank { null }
+        if (home == null && away == null && draw == null && ou == null && line == null) return null
+        return Odds(od.optJSONObject("provider")?.optString("name").orEmpty().ifBlank { "Bookmaker" }, home, draw, away, line, ou)
     }
 
     private suspend fun fetch(f: Feed, date: LocalDate): List<Match> {
@@ -153,6 +208,7 @@ object EspnProvider {
             sport = f.sport,
             periods = periods,
             liveLabel = liveLabel,
+            odds = parseOdds(comp),
         )
         matchCache[id] = match
         origin[id] = f to date

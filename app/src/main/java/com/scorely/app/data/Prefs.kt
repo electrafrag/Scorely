@@ -13,6 +13,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("force_demo", false)
         set(v) = sp.edit().putBoolean("force_demo", v).apply()
 
+    var palette: Int
+        get() = sp.getInt("palette", 0)
+        set(v) = sp.edit().putInt("palette", v).apply()
+
+    var hue: Float
+        get() = sp.getFloat("hue", 260f)
+        set(v) = sp.edit().putFloat("hue", v).apply()
+
     var notifications: Boolean
         get() = sp.getBoolean("notifications", false)
         set(v) = sp.edit().putBoolean("notifications", v).apply()

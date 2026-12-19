@@ -4,35 +4,26 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,8 +31,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchStatus
-import com.scorely.app.data.Sport
+import com.scorely.app.ui.AnimatedBackdrop
 import com.scorely.app.ui.AppHeader
+import com.scorely.app.ui.NewsScreen
+import com.scorely.app.ui.PaletteDialog
+import com.scorely.app.ui.StoriesRow
 import com.scorely.app.ui.FollowingScreen
 import com.scorely.app.ui.MatchScreen
 import com.scorely.app.ui.RacingOverview
@@ -63,13 +57,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: AppViewModel) {
     val nav = rememberNavController()
-    NavHost(nav, startDestination = "home") {
-        composable("home") { HomeScreen(vm) { nav.navigate("match/${it.id}") } }
-        composable(
-            "match/{id}",
-            arguments = listOf(navArgument("id") { type = NavType.IntType }),
-        ) { entry ->
-            MatchScreen(vm, entry.arguments!!.getInt("id")) { nav.popBackStack() }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedBackdrop(vm.backdropColors)
+        NavHost(nav, startDestination = "home") {
+            composable("home") { HomeScreen(vm) { nav.navigate("match/${it.id}") } }
+            composable(
+                "match/{id}",
+                arguments = listOf(navArgument("id") { type = NavType.IntType }),
+            ) { entry ->
+                MatchScreen(vm, entry.arguments!!.getInt("id")) { nav.popBackStack() }
+            }
         }
     }
 }
@@ -77,69 +74,48 @@ private fun App(vm: AppViewModel) {
 @Composable
 private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showPalette by remember { mutableStateOf(false) }
     val racing = vm.sport.racing
-    val items = listOf(
-        (if (racing) "🏁" else "⚽") to (if (racing) "Races" else "Scores"),
-        "🏆" to (if (racing) "Standings" else "Tables"),
-        "★" to "Following",
-        "⚙" to "Settings",
-    )
+    val icons = listOf(if (racing) "🏁" else "⚽", "📊", "📰", "⭐", "⚙")
     val liveCount = vm.matches.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
     Scaffold(
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar {
-                items.forEachIndexed { i, (icon, label) ->
+            NavigationBar(containerColor = Color.Black.copy(alpha = 0.5f)) {
+                icons.forEachIndexed { i, icon ->
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
-                        icon = { Text(icon) },
-                        label = { Text(label) },
+                        icon = {
+                            Text(
+                                icon,
+                                fontSize = if (tab == i) 26.sp else 22.sp,
+                                modifier = Modifier.alpha(if (tab == i) 1f else 0.55f),
+                            )
+                        },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
                     )
                 }
             }
         },
     ) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
-            if (tab <= 1) {
-                AppHeader(if (racing) 0 else liveCount)
-                SportPicker(vm)
+            if (tab <= 2) {
+                AppHeader(if (racing) 0 else liveCount) { showPalette = true }
+                StoriesRow(vm.sport, vm.backdropColors) { vm.selectSport(it) }
             }
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     0 -> if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
                     1 -> if (racing) RacingStandings(vm) else StandingsScreen(vm)
-                    2 -> FollowingScreen(vm)
+                    2 -> NewsScreen(vm)
+                    3 -> FollowingScreen(vm)
                     else -> SettingsScreen(vm)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun SportPicker(vm: AppViewModel) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        items(Sport.entries) { s ->
-            val sel = s == vm.sport
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                    .clickable { vm.selectSport(s) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(s.icon)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    s.label,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+    if (showPalette) {
+        PaletteDialog(vm.paletteIndex, vm.hue, { vm.setPalette(it) }, { vm.setHue(it) }) { showPalette = false }
     }
 }

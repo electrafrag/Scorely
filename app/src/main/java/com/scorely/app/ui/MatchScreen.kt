@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.scorely.app.AppViewModel
 import com.scorely.app.data.EventType
 import com.scorely.app.data.Lineup
+import com.scorely.app.data.LineupPlayer
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchDetail
 import com.scorely.app.data.MatchEvent
@@ -77,7 +80,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
     }
     var selectedShot by remember { mutableStateOf<Pair<Shot, String>?>(null) }
 
-    Scaffold { inner ->
+    Scaffold(containerColor = Color.Transparent) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
             if (d == null) {
                 TextButton(onClick = onBack) { Text("← Back") }
@@ -85,7 +88,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
             } else {
                 MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
                 val football = d.match.sport == Sport.FOOTBALL
-                val titles = if (football) listOf("Live", "Events", "Shots", "Stats", "Lineups") else listOf("Score", "Stats")
+                val titles = if (football) listOf("Live", "Events", "Shots", "Stats", "Lineups", "Odds") else listOf("Score", "Stats", "Odds")
                 ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp) {
                     titles.forEachIndexed { i, t ->
                         Tab(selected = tab.coerceIn(0, titles.size - 1) == i, onClick = { tab = i }, text = { Text(t) })
@@ -97,12 +100,14 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
                         1 -> EventsTab(d) { shot, team -> selectedShot = shot to team }
                         2 -> ShotMapTab(d)
                         3 -> StatsTab(d)
-                        else -> LineupsTab(d)
+                        4 -> LineupsTab(d)
+                        else -> OddsTab(d)
                     }
                 } else {
                     when (tab.coerceAtLeast(0)) {
                         0 -> ScoreTab(d)
-                        else -> StatsTab(d)
+                        1 -> StatsTab(d)
+                        else -> OddsTab(d)
                     }
                 }
             }
@@ -123,7 +128,7 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xFF22335C), MaterialTheme.colorScheme.background)))
+            .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.4f), Color.Transparent)))
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,32 +283,155 @@ private fun StatsTab(d: MatchDetail) {
     }
 }
 
+private val defPos = setOf("DF", "D", "CB", "LB", "RB", "LWB", "RWB", "SW", "LCB", "RCB", "CD")
+private val midPos = setOf("MF", "M", "DM", "CDM", "CM", "AM", "CAM", "LM", "RM", "LCM", "RCM", "LDM", "RDM")
+private val fwdPos = setOf("FW", "F", "ST", "CF", "LW", "RW", "SS", "LF", "RF", "FWD")
+
+private fun groupLines(l: Lineup): List<List<LineupPlayer>> {
+    fun cls(pos: String): Int {
+        val p = pos.uppercase().substringBefore('-')
+        return when {
+            p == "G" || p.startsWith("GK") -> 0
+            p in defPos -> 1
+            p in midPos -> 2
+            p in fwdPos -> 3
+            else -> -1
+        }
+    }
+    val classes = l.players.map { cls(it.pos) }
+    if (classes.none { it < 0 } && classes.any { it == 0 }) {
+        return (0..3).map { c -> l.players.filterIndexed { i, _ -> classes[i] == c } }.filter { it.isNotEmpty() }
+    }
+    val parts = l.formation.split('-').mapNotNull { it.trim().toIntOrNull() }
+    val result = mutableListOf<List<LineupPlayer>>()
+    result += l.players.take(1)
+    var idx = 1
+    for (n in parts) {
+        result += l.players.drop(idx).take(n)
+        idx += n
+    }
+    if (idx < l.players.size) result += l.players.drop(idx)
+    return result.filter { it.isNotEmpty() }
+}
+
 @Composable
 private fun LineupsTab(d: MatchDetail) {
     if (d.homeLineup == null && d.awayLineup == null) {
         Box(Modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
-            Text("Lineups aren't available yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Lineups aren't available yet. They usually appear about an hour before kick-off.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
         return
     }
-    Row(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        LineupColumn(d.match.home.name, d.homeLineup, Modifier.weight(1f))
-        LineupColumn(d.match.away.name, d.awayLineup, Modifier.weight(1f))
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            if (d.lineupsExpected) "Expected lineups (predicted, not confirmed)" else "Starting XI",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+        )
+        d.homeLineup?.let { LineupPitch(d.match.home, it) }
+        d.awayLineup?.let { LineupPitch(d.match.away, it) }
     }
 }
 
 @Composable
-private fun LineupColumn(name: String, lineup: Lineup?, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(name, fontWeight = FontWeight.Bold)
-        if (lineup == null) {
-            Text("—", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-            if (lineup.formation.isNotBlank()) {
-                Text(lineup.formation, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
-            }
-            lineup.players.forEach { Text("${it.number}  ${it.name}  ${it.pos}", style = MaterialTheme.typography.bodyMedium) }
+private fun LineupPitch(team: Team, lineup: Lineup) {
+    val lines = groupLines(lineup)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TeamLogo(team, 22.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(team.name, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.width(8.dp))
+            Text(lineup.formation, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(380.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF2E7D32), Color(0xFF1B5E20))))
+                .padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            lines.reversed().forEach { line ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    line.forEach { p ->
+                        Column(Modifier.width(66.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(Color.White),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("${p.number}", color = Color(0xFF14532D), fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                p.name.substringAfterLast(' '),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OddBox(label: String, value: Double, modifier: Modifier) {
+    Column(
+        modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Spacer(Modifier.height(4.dp))
+        Text("%.2f".format(value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun OddsTab(d: MatchDetail) {
+    val o = d.match.odds
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (o == null) {
+            PitchHint("Odds aren't available for this match from the free data sources.")
+            return@Column
+        }
+        Text(if (o.demo) "Demo odds · ${o.provider}" else "Odds · ${o.provider}", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            o.home?.let { OddBox(d.match.home.name, it, Modifier.weight(1f)) }
+            o.draw?.let { OddBox("Draw", it, Modifier.weight(1f)) }
+            o.away?.let { OddBox(d.match.away.name, it, Modifier.weight(1f)) }
+        }
+        val prices = listOf(o.home, o.draw, o.away)
+        val probs = prices.map { it?.let { v -> 1.0 / v } }
+        val sum = probs.filterNotNull().sum()
+        if (sum > 0) {
+            Text("Implied chances", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp))) {
+                val colors = listOf(HomeColor, Color(0xFF94A3B8), AwayColor)
+                probs.forEachIndexed { i, p ->
+                    if (p != null) Box(Modifier.weight((p / sum).toFloat().coerceAtLeast(0.02f)).fillMaxSize().background(colors[i]))
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                probs.forEach { p -> if (p != null) Text("${Math.round(p / sum * 100)}%", fontWeight = FontWeight.SemiBold) }
+            }
+        }
+        o.line?.let { Text("Line: $it") }
+        o.overUnder?.let { Text("Over/under: $it") }
+        Text(
+            "Odds are shown for information only, may be out of date, and no bets can be placed in this app. 18+ · Gamble responsibly.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

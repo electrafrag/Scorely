@@ -34,6 +34,27 @@ data class Match(
     val sport: Sport = Sport.FOOTBALL,
     val periods: List<PeriodScore> = emptyList(),
     val liveLabel: String? = null,
+    val odds: Odds? = null,
+)
+
+/** Decimal odds. [draw] is null for two-way sports. */
+data class Odds(
+    val provider: String,
+    val home: Double?,
+    val draw: Double?,
+    val away: Double?,
+    val line: String? = null,
+    val overUnder: Double? = null,
+    val demo: Boolean = false,
+)
+
+data class NewsItem(
+    val title: String,
+    val summary: String,
+    val url: String,
+    val imageUrl: String?,
+    val publishedMillis: Long,
+    val source: String,
 )
 
 enum class EventType { GOAL, PENALTY_GOAL, OWN_GOAL, YELLOW, RED, SUB }
@@ -100,6 +121,7 @@ data class MatchDetail(
     val shots: List<Shot>,
     val pitch: PitchState?,
     val hasShotData: Boolean,
+    val lineupsExpected: Boolean = false,
 )
 
 data class StandingRow(

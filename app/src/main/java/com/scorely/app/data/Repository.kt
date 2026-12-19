@@ -34,7 +34,10 @@ class Repository(private val prefs: Prefs) {
         }
     }
 
-    suspend fun matches(sport: Sport, date: LocalDate): Loaded<List<Match>> = when (sport) {
+    suspend fun matches(sport: Sport, date: LocalDate): Loaded<List<Match>> =
+        loadMatches(sport, date).let { l -> if (l.demo) l.copy(data = l.data.map { DemoOdds.attach(it) }) else l }
+
+    private suspend fun loadMatches(sport: Sport, date: LocalDate): Loaded<List<Match>> = when (sport) {
         Sport.FOOTBALL -> pick(
             { if (api != null) api.matches(date) else EspnProvider.matches(Sport.FOOTBALL, date) },
             { DemoProvider.matches(date) },
@@ -52,8 +55,13 @@ class Repository(private val prefs: Prefs) {
     }
 
     suspend fun detail(id: Int): Loaded<MatchDetail> = when {
-        DemoOther.isDemoId(id) -> Loaded(DemoOther.detail(id), true)
-        DemoProvider.isDemoId(id) -> Loaded(DemoProvider.detail(id), true)
+        DemoOther.isDemoId(id) -> DemoOther.detail(id).let { Loaded(it.copy(match = DemoOdds.attach(it.match)), true) }
+        DemoProvider.isDemoId(id) -> DemoProvider.detail(id).let {
+            Loaded(
+                it.copy(match = DemoOdds.attach(it.match), lineupsExpected = it.match.status == MatchStatus.SCHEDULED),
+                true,
+            )
+        }
         EspnProvider.knows(id) -> Loaded(EspnProvider.detail(id), false)
         api != null -> Loaded(api.detail(id), false)
         else -> throw IllegalStateException("Match not found")
@@ -77,4 +85,6 @@ class Repository(private val prefs: Prefs) {
             if (forceDemo) null else "Live MotoGP data isn't available yet — showing demo data",
         )
     }
+
+    suspend fun news(sport: Sport): List<NewsItem> = NewsProvider.load(sport)
 }

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.scorely.app.data.LeagueInfo
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchDetail
+import com.scorely.app.data.NewsItem
 import com.scorely.app.data.Prefs
 import com.scorely.app.data.RacingData
 import com.scorely.app.data.Repository
@@ -16,6 +17,7 @@ import com.scorely.app.data.Sport
 import com.scorely.app.data.StandingRow
 import com.scorely.app.data.Team
 import com.scorely.app.notify.NotificationScheduler
+import com.scorely.app.ui.Palettes
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -47,6 +49,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var racingError by mutableStateOf<String?>(null); private set
     var racingNote by mutableStateOf<String?>(null); private set
 
+    var news by mutableStateOf<List<NewsItem>>(emptyList()); private set
+    var newsLoading by mutableStateOf(false); private set
+    var newsError by mutableStateOf<String?>(null); private set
+
+    var paletteIndex by mutableStateOf(prefs.palette); private set
+    var hue by mutableStateOf(prefs.hue); private set
+    val backdropColors get() = Palettes.colors(paletteIndex, hue)
+
+    fun setPalette(i: Int) {
+        paletteIndex = i
+        prefs.palette = i
+    }
+
+    fun setHue(h: Float) {
+        hue = h
+        paletteIndex = Palettes.CUSTOM
+        prefs.hue = h
+        prefs.palette = Palettes.CUSTOM
+    }
+
+    fun loadNews() {
+        val s = sport
+        viewModelScope.launch {
+            newsLoading = true
+            try {
+                val r = repo.news(s)
+                if (s == sport) {
+                    news = r
+                    newsError = null
+                }
+            } catch (e: Exception) {
+                if (s == sport) newsError = "Couldn't load news (${e.message ?: "network"})"
+            }
+            newsLoading = false
+        }
+    }
+
     fun selectSport(s: Sport) {
         if (s == sport) return
         sport = s
@@ -58,6 +97,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         note = null
         racingError = null
         racingNote = null
+        news = emptyList()
+        newsError = null
     }
 
     fun selectDate(d: LocalDate) {
