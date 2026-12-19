@@ -52,22 +52,25 @@ import kotlin.math.sin
 class Palette(val name: String, val colors: List<Color>)
 
 object Palettes {
+    private fun accent(c: Long): List<Color> {
+        val a = Color(c)
+        return listOf(a, Color(0xFF000000), a.copy(alpha = 1f).let { Color(it.red * 0.55f, it.green * 0.55f, it.blue * 0.55f) }, Color(0xFF050505))
+    }
+
     val all = listOf(
-        Palette("Aurora", listOf(Color(0xFF7C3AED), Color(0xFF06B6D4), Color(0xFF22C55E), Color(0xFF3B82F6))),
-        Palette("Sunset", listOf(Color(0xFFF97316), Color(0xFFEC4899), Color(0xFFEF4444), Color(0xFFF59E0B))),
-        Palette("Ocean", listOf(Color(0xFF0EA5E9), Color(0xFF2563EB), Color(0xFF14B8A6), Color(0xFF1E40AF))),
-        Palette("Neon", listOf(Color(0xFFFF00E5), Color(0xFF00F0FF), Color(0xFF84CC16), Color(0xFF7000FF))),
-        Palette("Forest", listOf(Color(0xFF16A34A), Color(0xFF065F46), Color(0xFF84CC16), Color(0xFF0F766E))),
-        Palette("Mono", listOf(Color(0xFF64748B), Color(0xFF334155), Color(0xFF94A3B8), Color(0xFF475569))),
+        Palette("Violet", accent(0xFF7C3AED)),
+        Palette("Blue", accent(0xFF2563EB)),
+        Palette("Crimson", accent(0xFFDC2626)),
+        Palette("Emerald", accent(0xFF059669)),
+        Palette("Amber", accent(0xFFD97706)),
+        Palette("Pink", accent(0xFFDB2777)),
     )
     val CUSTOM = all.size
 
-    fun custom(hue: Float): List<Color> = listOf(
-        Color.hsv(hue % 360f, 0.75f, 0.9f),
-        Color.hsv((hue + 40f) % 360f, 0.7f, 0.8f),
-        Color.hsv((hue + 320f) % 360f, 0.7f, 0.85f),
-        Color.hsv((hue + 180f) % 360f, 0.5f, 0.7f),
-    )
+    fun custom(hue: Float): List<Color> {
+        val a = Color.hsv(hue % 360f, 0.85f, 0.85f)
+        return listOf(a, Color.Black, Color.hsv(hue % 360f, 0.85f, 0.45f), Color(0xFF050505))
+    }
 
     fun colors(index: Int, hue: Float): List<Color> = if (index in all.indices) all[index].colors else custom(hue)
 }
@@ -90,7 +93,7 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
     val c3 by animateColorAsState(colors[3], tween(1200), label = "c3")
     val soft = Build.VERSION.SDK_INT >= 31
 
-    Box(modifier.fillMaxSize().background(Color(0xFF050914))) {
+    Box(modifier.fillMaxSize().background(Color.Black)) {
         Canvas(Modifier.fillMaxSize().then(if (soft) Modifier.blur(80.dp) else Modifier)) {
             val w = size.width
             val h = size.height
@@ -111,7 +114,7 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
             blob(c2, w * (0.2f + 0.36f * cos(phase + 2f)), h * (0.75f + 0.12f * sin(phase)), w * 0.8f, h * 0.28f)
             blob(c3, w * (0.8f + 0.28f * sin(phase * 2f)), h * (1.0f + 0.08f * cos(phase)), w * 0.7f, h * 0.25f)
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.56f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
     }
 }
 

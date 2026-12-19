@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.PaddingValues
@@ -348,7 +349,15 @@ private fun TeamFixtures(vm: AppViewModel, id: Int) {
 @Composable
 fun PlayerScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    Loaded(id, { vm.api.player(id, null) }, { pf ->
+    Loaded(id, {
+        var f = vm.api.player(id, null)
+        var tries = 0
+        while ((f.data == null || f.data!!.stats.isEmpty()) && tries < 2) {
+            tries++
+            f = vm.api.player(id, (f.season ?: vm.api.defaultSeason()) - 1)
+        }
+        f
+    }, { pf ->
         val p = pf.data
         ProfileScaffold(p?.name ?: "Player", onBack) {
             if (p == null) {
@@ -530,17 +539,7 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                 }
                 SectionTitle("Top leagues")
-                ApiFootballProvider.LEAGUES.forEach { l ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
-                            .clickable { nav?.league?.invoke(l.id) }.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        LeagueLogo("https://media.api-sports.io/football/leagues/${l.id}.png", 28.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Text(l.name, fontWeight = FontWeight.Medium)
-                    }
-                }
+                TopLeagues()
                 Spacer(Modifier.height(90.dp))
             }
         } else {
@@ -600,5 +599,34 @@ fun SearchIcon(color: Color) {
         val stroke = 2.2.dp.toPx()
         drawCircle(color, radius = w * 0.3f, center = Offset(w * 0.43f, w * 0.43f), style = Stroke(stroke))
         drawLine(color, Offset(w * 0.66f, w * 0.66f), Offset(w * 0.9f, w * 0.9f), stroke, StrokeCap.Round)
+    }
+}
+
+@Composable
+fun TopLeagues() {
+    val nav = LocalNav.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ApiFootballProvider.LEAGUES.forEach { l ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+                    .clickable { nav?.league?.invoke(l.id) }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LeagueLogo("https://media.api-sports.io/football/leagues/${l.id}.png", 28.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(l.name, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}
+
+@Composable
+fun FootballLeaguesTab() {
+    androidx.compose.foundation.rememberScrollState().let { st ->
+        Column(Modifier.fillMaxSize().verticalScroll(st).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SectionTitle("Top leagues")
+            TopLeagues()
+            Spacer(Modifier.height(90.dp))
+        }
     }
 }

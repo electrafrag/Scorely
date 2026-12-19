@@ -24,13 +24,20 @@ import java.time.ZoneId
 class ApiFootballProvider(private val key: String) : SportsProvider {
 
     companion object {
+        /** Most-watched competitions first (API-Football league ids). */
+        private val FAMOUS = listOf(2, 3, 848, 39, 140, 135, 78, 61, 1, 4, 5, 9, 45, 48, 143, 137, 81, 66, 94, 88, 203, 197, 253, 71, 128, 13, 11)
+        fun famousRank(id: Int): Int = FAMOUS.indexOf(id).let { if (it < 0) 1000 else it }
+
         val LEAGUES = listOf(
             LeagueInfo(2, "Champions League"),
+            LeagueInfo(3, "Europa League"),
             LeagueInfo(39, "Premier League"),
             LeagueInfo(140, "La Liga"),
             LeagueInfo(135, "Serie A"),
             LeagueInfo(78, "Bundesliga"),
             LeagueInfo(61, "Ligue 1"),
+            LeagueInfo(94, "Primeira Liga"),
+            LeagueInfo(88, "Eredivisie"),
             LeagueInfo(197, "Super League Greece"),
         )
     }
@@ -90,7 +97,7 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
         val tz = ZoneId.systemDefault().id
         return get("fixtures?date=$date&timezone=$tz").getJSONArray("response").objects()
             .map { parseMatch(it) }
-            .sortedWith(compareBy({ it.country }, { it.league }, { it.kickoffMillis }))
+            .sortedWith(compareBy({ famousRank(it.leagueId) }, { it.country }, { it.league }, { it.kickoffMillis }))
     }
 
     override suspend fun detail(matchId: Int): MatchDetail = coroutineScope {

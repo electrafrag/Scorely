@@ -135,7 +135,7 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
             Box(Modifier.weight(1f)) {
                 when (tab) {
                     0 -> if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
-                    1 -> if (racing) RacingStandings(vm) else StandingsScreen(vm)
+                    1 -> if (racing) RacingStandings(vm) else if (vm.sport == com.scorely.app.data.Sport.FOOTBALL && vm.api.hasKey) com.scorely.app.ui.FootballLeaguesTab() else StandingsScreen(vm)
                     2 -> NewsScreen(vm)
                     3 -> SearchScreen(vm)
                     4 -> FollowingScreen(vm)
