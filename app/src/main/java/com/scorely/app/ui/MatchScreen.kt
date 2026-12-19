@@ -425,6 +425,7 @@ private fun OddsTab(d: MatchDetail) {
                 probs.forEach { p -> if (p != null) Text("${Math.round(p / sum * 100)}%", fontWeight = FontWeight.SemiBold) }
             }
         }
+        if (d.bookmakers.isNotEmpty()) BookmakerTable(d)
         o.line?.let { Text("Line: $it") }
         o.overUnder?.let { Text("Over/under: $it") }
         Text(
@@ -483,5 +484,44 @@ private fun ScoreLine(team: Team, cells: List<Int>, other: List<Int>, total: Int
             )
         }
         Text("${total ?: "-"}", Modifier.width(40.dp), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun BookmakerTable(d: MatchDetail) {
+    val books = d.bookmakers
+    val bestHome = books.mapNotNull { it.home }.maxOrNull()
+    val bestDraw = books.mapNotNull { it.draw }.maxOrNull()
+    val bestAway = books.mapNotNull { it.away }.maxOrNull()
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("Bookmakers", fontWeight = FontWeight.Bold)
+        Row {
+            Text("", Modifier.weight(1f))
+            listOf("1", "X", "2").forEach {
+                Text(it, Modifier.width(52.dp), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        books.forEach { b ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.name, Modifier.weight(1f), maxLines = 1)
+                listOf(b.home to bestHome, b.draw to bestDraw, b.away to bestAway).forEach { (v, best) ->
+                    Text(
+                        v?.let { "%.2f".format(it) } ?: "–",
+                        Modifier.width(52.dp),
+                        textAlign = TextAlign.Center,
+                        fontWeight = if (v != null && v == best) FontWeight.Bold else FontWeight.Normal,
+                        color = if (v != null && v == best) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        Text("Best price in green.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

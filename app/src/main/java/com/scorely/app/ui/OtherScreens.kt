@@ -190,7 +190,7 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         Button(onClick = { vm.saveSettings(key, demo, notif) }) { Text("Save") }
         Text(
-            "A key from dashboard.api-football.com adds football lineups, stats and tables. Live ball position " +
+            "A key from dashboard.api-football.com adds football lineups, stats, tables and bookmaker odds comparison. Live ball position " +
                 "and shot maps need data no free API provides, so they're fully populated in demo mode only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

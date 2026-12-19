@@ -36,4 +36,12 @@ object DemoOdds {
             ),
         )
     }
+
+    /** Three fictional bookmakers with slightly different prices, so the comparison table can be previewed. */
+    fun books(m: Match): List<BookOdds> {
+        val o = m.odds ?: return emptyList()
+        val r = Random(m.id * 17L + 3)
+        fun jitter(v: Double?): Double? = v?.let { Math.round(maxOf(1.01, it * (1 + (r.nextDouble() - 0.5) * 0.08)) * 100) / 100.0 }
+        return listOf("DemoBook", "SampleBet", "MockOdds").map { BookOdds(it, jitter(o.home), jitter(o.draw), jitter(o.away)) }
+    }
 }

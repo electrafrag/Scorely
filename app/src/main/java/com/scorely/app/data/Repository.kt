@@ -55,10 +55,14 @@ class Repository(private val prefs: Prefs) {
     }
 
     suspend fun detail(id: Int): Loaded<MatchDetail> = when {
-        DemoOther.isDemoId(id) -> DemoOther.detail(id).let { Loaded(it.copy(match = DemoOdds.attach(it.match)), true) }
+        DemoOther.isDemoId(id) -> DemoOther.detail(id).let {
+            val m = DemoOdds.attach(it.match)
+            Loaded(it.copy(match = m, bookmakers = DemoOdds.books(m)), true)
+        }
         DemoProvider.isDemoId(id) -> DemoProvider.detail(id).let {
+            val m = DemoOdds.attach(it.match)
             Loaded(
-                it.copy(match = DemoOdds.attach(it.match), lineupsExpected = it.match.status == MatchStatus.SCHEDULED),
+                it.copy(match = m, lineupsExpected = it.match.status == MatchStatus.SCHEDULED, bookmakers = DemoOdds.books(m)),
                 true,
             )
         }

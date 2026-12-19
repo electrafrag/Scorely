@@ -98,6 +98,7 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
         val events = async { get("fixtures/events?fixture=$matchId") }
         val stats = async { runCatching { get("fixtures/statistics?fixture=$matchId") }.getOrNull() }
         val lineups = async { runCatching { get("fixtures/lineups?fixture=$matchId") }.getOrNull() }
+        val oddsCall = async { runCatching { get("odds?fixture=$matchId") }.getOrNull() }
 
         val match = parseMatch(fixture.await().getJSONArray("response").getJSONObject(0))
         val evList = events.await().getJSONArray("response").objects().mapNotNull { parseEvent(it, match) }
@@ -111,8 +112,12 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
                 },
             )
         }
+        val books = parseBooks(oddsCall.await())
+        val shown = if (match.odds == null && books.isNotEmpty()) {
+            match.copy(odds = Odds(books[0].name, books[0].home, books[0].draw, books[0].away))
+        } else match
         MatchDetail(
-            match = match,
+            match = shown,
             events = evList,
             stats = parseStats(stats.await(), match),
             homeLineup = lineupFor(match.home.id),
@@ -120,7 +125,30 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
             shots = emptyList(),
             pitch = pitchFromEvents(match, evList),
             hasShotData = false,
+            bookmakers = books,
         )
+    }
+
+    private fun parseBooks(root: JSONObject?): List<BookOdds> {
+        val list = root?.optJSONArray("response")?.optJSONObject(0)?.optJSONArray("bookmakers") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { i ->
+            val b = list.getJSONObject(i)
+            val bets = b.optJSONArray("bets") ?: return@mapNotNull null
+            for (j in 0 until bets.length()) {
+                val bet = bets.getJSONObject(j)
+                if (bet.optInt("id") != 1) continue
+                val vals = bet.optJSONArray("values") ?: continue
+                fun odd(label: String): Double? {
+                    for (k in 0 until vals.length()) {
+                        val v = vals.getJSONObject(k)
+                        if (v.optString("value") == label) return v.optString("odd").toDoubleOrNull()
+                    }
+                    return null
+                }
+                return@mapNotNull BookOdds(b.optString("name"), odd("Home"), odd("Draw"), odd("Away"))
+            }
+            null
+        }
     }
 
     private fun parseEvent(o: JSONObject, m: Match): MatchEvent? {

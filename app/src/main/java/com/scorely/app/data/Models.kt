@@ -122,7 +122,10 @@ data class MatchDetail(
     val pitch: PitchState?,
     val hasShotData: Boolean,
     val lineupsExpected: Boolean = false,
+    val bookmakers: List<BookOdds> = emptyList(),
 )
+
+data class BookOdds(val name: String, val home: Double?, val draw: Double?, val away: Double?)
 
 data class StandingRow(
     val rank: Int,
