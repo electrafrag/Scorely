@@ -55,14 +55,14 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
 
     private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
-    private fun status(short: String) = when (short) {
+    internal fun status(short: String) = when (short) {
         "1H", "2H", "ET", "P", "LIVE", "INT" -> MatchStatus.LIVE
         "HT", "BT" -> MatchStatus.HALFTIME
         "FT", "AET", "PEN" -> MatchStatus.FINISHED
         else -> MatchStatus.SCHEDULED
     }
 
-    private fun parseMatch(o: JSONObject): Match {
+    internal fun parseMatch(o: JSONObject): Match {
         val fx = o.getJSONObject("fixture")
         val lg = o.getJSONObject("league")
         val teams = o.getJSONObject("teams")
@@ -108,7 +108,7 @@ class ApiFootballProvider(private val key: String) : SportsProvider {
                 it.optString("formation", ""),
                 it.getJSONArray("startXI").objects().map { p ->
                     val pl = p.getJSONObject("player")
-                    LineupPlayer(pl.optInt("number"), pl.optString("name"), pl.optString("pos"))
+                    LineupPlayer(pl.optInt("number"), pl.optString("name"), pl.optString("pos"), pl.optInt("id"))
                 },
             )
         }

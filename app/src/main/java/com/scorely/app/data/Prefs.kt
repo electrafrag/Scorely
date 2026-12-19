@@ -46,4 +46,9 @@ class Prefs(context: Context) {
             if (i < 0) null else s.substring(0, i).toIntOrNull()?.let { it to s.substring(i + 1) }
         }.toMap()
         set(v) = sp.edit().putStringSet("last_states", v.map { "${it.key}=${it.value}" }.toSet()).apply()
+
+    /** Recent search queries, newest first. */
+    var searchHistory: List<String>
+        get() = (sp.getString("search_history", "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("search_history", v.take(8).joinToString("\n")).apply()
 }

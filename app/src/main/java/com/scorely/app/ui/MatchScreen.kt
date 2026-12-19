@@ -177,7 +177,7 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
 
 @Composable
 private fun TeamBlock(team: Team, isFollowed: Boolean, onFollow: () -> Unit, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.link { it.team(team.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
         TeamLogo(team, 60.dp)
         Spacer(Modifier.height(8.dp))
         Text(team.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

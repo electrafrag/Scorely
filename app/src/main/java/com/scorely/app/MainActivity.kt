@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,14 @@ import androidx.navigation.navArgument
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchStatus
 import com.scorely.app.ui.AnimatedBackdrop
+import com.scorely.app.ui.LeagueScreen
+import com.scorely.app.ui.LocalLinksOn
+import com.scorely.app.ui.LocalNav
+import com.scorely.app.ui.Nav
+import com.scorely.app.ui.PlayerScreen
+import com.scorely.app.ui.SearchIcon
+import com.scorely.app.ui.SearchScreen
+import com.scorely.app.ui.TeamScreen
 import com.scorely.app.ui.AppHeader
 import com.scorely.app.ui.FollowingScreen
 import com.scorely.app.ui.MatchScreen
@@ -77,10 +86,26 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: AppViewModel) {
     val nav = rememberNavController()
+    val links = remember(nav) {
+        Nav(
+            league = { nav.navigate("league/$it") }, team = { nav.navigate("team/$it") },
+            player = { nav.navigate("player/$it") }, match = { nav.navigate("match/$it") },
+        )
+    }
+    CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
     Box(Modifier.fillMaxSize()) {
         AnimatedBackdrop(vm.backdropColors)
         NavHost(nav, startDestination = "home") {
             composable("home") { HomeScreen(vm) { nav.navigate("match/${it.id}") } }
+            composable("league/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                LeagueScreen(vm, e.arguments!!.getInt("id")) { nav.popBackStack() }
+            }
+            composable("team/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                TeamScreen(vm, e.arguments!!.getInt("id")) { nav.popBackStack() }
+            }
+            composable("player/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->
+                PlayerScreen(vm, e.arguments!!.getInt("id")) { nav.popBackStack() }
+            }
             composable(
                 "match/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.IntType }),
@@ -88,6 +113,7 @@ private fun App(vm: AppViewModel) {
                 MatchScreen(vm, entry.arguments!!.getInt("id")) { nav.popBackStack() }
             }
         }
+    }
     }
 }
 
@@ -111,7 +137,8 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
                     0 -> if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
                     1 -> if (racing) RacingStandings(vm) else StandingsScreen(vm)
                     2 -> NewsScreen(vm)
-                    3 -> FollowingScreen(vm)
+                    3 -> SearchScreen(vm)
+                    4 -> FollowingScreen(vm)
                     else -> SettingsScreen(vm)
                 }
             }
@@ -135,7 +162,7 @@ private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(5) { i ->
+            repeat(6) { i ->
                 val sel = i == selected
                 Box(
                     Modifier
@@ -151,7 +178,8 @@ private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
                         0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Scores", tint = tint)
                         1 -> BarsIcon(sel, tint)
                         2 -> NewsIcon(sel, tint)
-                        3 -> Icon(if (sel) Icons.Filled.Star else Icons.Outlined.Star, "Following", tint = tint)
+                        3 -> SearchIcon(tint)
+                        4 -> Icon(if (sel) Icons.Filled.Star else Icons.Outlined.Star, "Following", tint = tint)
                         else -> Icon(if (sel) Icons.Filled.Settings else Icons.Outlined.Settings, "Settings", tint = tint)
                     }
                 }

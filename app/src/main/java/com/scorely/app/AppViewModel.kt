@@ -24,6 +24,10 @@ import java.time.LocalDate
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private var repo = Repository(prefs)
+    var api by mutableStateOf(com.scorely.app.data.ApiSports(app, prefs.apiKey)); private set
+
+    /** Team/league/player links only work when football data comes from API-Sports (ids match). */
+    val profilesEnabled get() = prefs.apiKey.isNotBlank() && prefs.sportmonksKey.isBlank() && !prefs.forceDemo && !demo
 
     var sport by mutableStateOf(Sport.FOOTBALL); private set
     var leagues by mutableStateOf(repo.leagues(Sport.FOOTBALL)); private set
@@ -200,6 +204,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.notifications = notifications
         NotificationScheduler.apply(getApplication<Application>(), notifications)
         repo = Repository(prefs)
+        api = com.scorely.app.data.ApiSports(getApplication<Application>(), prefs.apiKey)
         leagues = repo.leagues(sport)
         matches = emptyList()
         standings = emptyList()

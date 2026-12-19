@@ -71,7 +71,7 @@ data class MatchEvent(
 
 data class StatLine(val label: String, val home: String, val away: String, val homeShare: Float)
 
-data class LineupPlayer(val number: Int, val name: String, val pos: String)
+data class LineupPlayer(val number: Int, val name: String, val pos: String, val id: Int = 0)
 data class Lineup(val formation: String, val players: List<LineupPlayer>)
 
 enum class ShotOutcome { GOAL, SAVED, POST, MISSED, BLOCKED }

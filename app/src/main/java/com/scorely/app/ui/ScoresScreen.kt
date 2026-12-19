@@ -191,7 +191,7 @@ private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
             .background(MaterialTheme.colorScheme.surface),
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            Modifier.fillMaxWidth().link { it.league(list.first().leagueId) }.padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LeagueLogo(list.first().leagueLogo, 26.dp)
@@ -284,7 +284,7 @@ private fun MatchRow(m: Match, onClick: () -> Unit) {
             Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(11.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.link { it.team(m.home.id) }, verticalAlignment = Alignment.CenterVertically) {
                 TeamLogo(m.home, 27.dp)
                 Spacer(Modifier.width(11.dp))
                 Text(
@@ -294,7 +294,7 @@ private fun MatchRow(m: Match, onClick: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.link { it.team(m.away.id) }, verticalAlignment = Alignment.CenterVertically) {
                 TeamLogo(m.away, 27.dp)
                 Spacer(Modifier.width(11.dp))
                 Text(
