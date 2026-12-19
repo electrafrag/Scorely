@@ -193,8 +193,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.followed = next
     }
 
-    fun saveSettings(apiKey: String, forceDemo: Boolean, notifications: Boolean) {
+    fun saveSettings(apiKey: String, sportmonksKey: String, forceDemo: Boolean, notifications: Boolean) {
         prefs.apiKey = apiKey
+        prefs.sportmonksKey = sportmonksKey
         prefs.forceDemo = forceDemo
         prefs.notifications = notifications
         NotificationScheduler.apply(getApplication<Application>(), notifications)

@@ -8,6 +8,8 @@ import java.time.LocalDate
  */
 class Repository(private val prefs: Prefs) {
     private val forceDemo = prefs.forceDemo
+    private val sm: SportmonksProvider? = prefs.sportmonksKey.takeIf { it.isNotBlank() }?.let { SportmonksProvider(it) }
+    private var smProblem: String? = null
     private val api: ApiFootballProvider? = prefs.apiKey.takeIf { it.isNotBlank() }?.let { ApiFootballProvider(it) }
 
     private fun season(): Int {
@@ -16,7 +18,12 @@ class Repository(private val prefs: Prefs) {
     }
 
     fun leagues(sport: Sport): List<LeagueInfo> = when (sport) {
-        Sport.FOOTBALL -> if (api != null && !forceDemo) ApiFootballProvider.LEAGUES else DemoProvider.leagues
+        Sport.FOOTBALL -> when {
+            forceDemo -> DemoProvider.leagues
+            sm != null -> SportmonksProvider.LEAGUES
+            api != null -> ApiFootballProvider.LEAGUES
+            else -> DemoProvider.leagues
+        }
         Sport.BASKETBALL, Sport.VOLLEYBALL -> DemoOther.leaguesOf(sport)
         else -> emptyList()
     }
@@ -34,12 +41,31 @@ class Repository(private val prefs: Prefs) {
         }
     }
 
-    suspend fun matches(sport: Sport, date: LocalDate): Loaded<List<Match>> =
-        loadMatches(sport, date).let { l -> if (l.demo) l.copy(data = l.data.map { DemoOdds.attach(it) }) else l }
+    suspend fun matches(sport: Sport, date: LocalDate): Loaded<List<Match>> {
+        smProblem = null
+        val l = loadMatches(sport, date)
+        return when {
+            l.demo -> l.copy(data = l.data.map { DemoOdds.attach(it) })
+            smProblem != null -> l.copy(note = "Sportmonks: $smProblem — showing free data instead")
+            else -> l
+        }
+    }
 
     private suspend fun loadMatches(sport: Sport, date: LocalDate): Loaded<List<Match>> = when (sport) {
         Sport.FOOTBALL -> pick(
-            { if (api != null) api.matches(date) else EspnProvider.matches(Sport.FOOTBALL, date) },
+            {
+                val fromSm = if (sm == null) emptyList() else try {
+                    sm.matches(date)
+                } catch (e: Exception) {
+                    smProblem = e.message ?: "error"
+                    emptyList()
+                }
+                when {
+                    fromSm.isNotEmpty() -> fromSm
+                    api != null -> api.matches(date)
+                    else -> EspnProvider.matches(Sport.FOOTBALL, date)
+                }
+            },
             { DemoProvider.matches(date) },
         )
         Sport.BASKETBALL -> pick(
@@ -66,18 +92,20 @@ class Repository(private val prefs: Prefs) {
                 true,
             )
         }
+        sm != null && sm.knows(id) -> Loaded(sm.detail(id), false)
         EspnProvider.knows(id) -> Loaded(EspnProvider.detail(id), false)
         api != null -> Loaded(api.detail(id), false)
         else -> throw IllegalStateException("Match not found")
     }
 
     suspend fun standings(sport: Sport, leagueId: Int): Loaded<List<StandingRow>> = when (sport) {
-        Sport.FOOTBALL ->
-            if (api != null && !forceDemo && ApiFootballProvider.LEAGUES.any { it.id == leagueId }) {
+        Sport.FOOTBALL -> when {
+            sm != null && !forceDemo && SportmonksProvider.LEAGUES.any { it.id == leagueId } ->
+                pick({ sm.standings(leagueId) }, { DemoProvider.standings(leagueId, season()) })
+            api != null && !forceDemo && sm == null && ApiFootballProvider.LEAGUES.any { it.id == leagueId } ->
                 pick({ api.standings(leagueId, season()) }, { DemoProvider.standings(leagueId, season()) })
-            } else {
-                Loaded(DemoProvider.standings(leagueId, season()), true)
-            }
+            else -> Loaded(DemoProvider.standings(leagueId, season()), true)
+        }
         Sport.BASKETBALL, Sport.VOLLEYBALL -> Loaded(DemoOther.standings(leagueId, season()), true)
         else -> Loaded(emptyList(), false)
     }

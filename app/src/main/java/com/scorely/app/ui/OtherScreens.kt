@@ -153,6 +153,7 @@ fun FollowingScreen(vm: AppViewModel) {
 fun SettingsScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     var key by remember { mutableStateOf(vm.prefs.apiKey) }
+    var smKey by remember { mutableStateOf(vm.prefs.sportmonksKey) }
     var demo by remember { mutableStateOf(vm.prefs.forceDemo) }
     var notif by remember { mutableStateOf(vm.prefs.notifications) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> notif = granted }
@@ -173,6 +174,13 @@ fun SettingsScreen(vm: AppViewModel) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedTextField(
+            value = smKey,
+            onValueChange = { smKey = it },
+            label = { Text("Sportmonks token (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Always use demo data", Modifier.weight(1f))
             Switch(checked = demo, onCheckedChange = { demo = it })
@@ -188,9 +196,9 @@ fun SettingsScreen(vm: AppViewModel) {
                 },
             )
         }
-        Button(onClick = { vm.saveSettings(key, demo, notif) }) { Text("Save") }
+        Button(onClick = { vm.saveSettings(key, smKey, demo, notif) }) { Text("Save") }
         Text(
-            "A key from dashboard.api-football.com adds football lineups, stats, tables and bookmaker odds comparison. Live ball position " +
+            "A Sportmonks token (my.sportmonks.com) or an API-Football key adds football lineups, stats, tables and bookmaker odds. Sportmonks is used first when both are set. Live ball position " +
                 "and shot maps need data no free API provides, so they're fully populated in demo mode only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

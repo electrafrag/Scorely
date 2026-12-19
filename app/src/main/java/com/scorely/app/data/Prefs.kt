@@ -9,6 +9,10 @@ class Prefs(context: Context) {
         get() = sp.getString("api_key", "") ?: ""
         set(v) = sp.edit().putString("api_key", v.trim()).apply()
 
+    var sportmonksKey: String
+        get() = sp.getString("sportmonks_key", "") ?: ""
+        set(v) = sp.edit().putString("sportmonks_key", v.trim()).apply()
+
     var forceDemo: Boolean
         get() = sp.getBoolean("force_demo", false)
         set(v) = sp.edit().putBoolean("force_demo", v).apply()
