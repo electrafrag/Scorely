@@ -96,7 +96,7 @@ private fun App(vm: AppViewModel) {
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0D12), contentColor = Color.White) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(300.dp)) {
+        Box(Modifier.fillMaxWidth().height(380.dp)) {
             AnimatedBackdrop(vm.backdropColors)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0B0D12)))))
         }

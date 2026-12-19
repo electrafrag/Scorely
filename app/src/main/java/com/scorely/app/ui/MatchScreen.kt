@@ -1,6 +1,10 @@
 package com.scorely.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,7 +95,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
                 MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
                 val football = d.match.sport == Sport.FOOTBALL
                 val titles = if (football) listOf("Live", "Events", "Shots", "Stats", "Lineups", "Odds") else listOf("Score", "Stats", "Odds")
-                ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp) {
+                ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp, containerColor = Color.Transparent, contentColor = Color.White) {
                     titles.forEachIndexed { i, t ->
                         Tab(selected = tab.coerceIn(0, titles.size - 1) == i, onClick = { tab = i }, text = { Text(t) })
                     }
@@ -130,11 +134,11 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xF51A2030), Color(0xD91A2030), Color(0xB31A2030))))
+            
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←") }
+            TextButton(onClick = onBack) { Text("←", color = Color.White, fontSize = 22.sp) }
             LeagueLogo(m.leagueLogo, 20.dp)
             Spacer(Modifier.width(8.dp))
             Text(
@@ -348,31 +352,45 @@ private fun TeamHeader(team: Team, formation: String?): @Composable () -> Unit =
     }
 }
 
-/** One pitch: away team in the top half (keeper at the top), home team in the bottom half. */
+/** One SofaScore-style pitch: away team in the top half (keeper at the top), home team in the bottom half. */
 @Composable
 private fun BothTeamsPitch(d: MatchDetail) {
-    TeamHeader(d.match.away, d.awayLineup?.formation)()
     Column(
-        Modifier
-            .fillMaxWidth()
-            .height(760.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF1F6B2A), Color(0xFF2E7D32), Color(0xFF1F6B2A)))),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF16191F)),
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            d.awayLineup?.let { HalfPitch(groupLines(it)) }
+        Box(Modifier.padding(14.dp)) { TeamHeader(d.match.away, d.awayLineup?.formation)() }
+        val line = Color.White.copy(alpha = 0.22f)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(780.dp)
+                .drawBehind {
+                    val st = Stroke(2.dp.toPx())
+                    val w = size.width
+                    val h = size.height
+                    drawRect(line, style = st)
+                    drawLine(line, Offset(0f, h / 2), Offset(w, h / 2), st.width)
+                    drawCircle(line, radius = w * 0.17f, center = Offset(w / 2, h / 2), style = st)
+                    val bw = w * 0.6f
+                    val bh = h * 0.16f
+                    drawRect(line, Offset((w - bw) / 2, 0f), Size(bw, bh), style = st)
+                    drawRect(line, Offset((w - bw) / 2, h - bh), Size(bw, bh), style = st)
+                    val gw = w * 0.3f
+                    val gh = h * 0.06f
+                    drawRect(line, Offset((w - gw) / 2, 0f), Size(gw, gh), style = st)
+                    drawRect(line, Offset((w - gw) / 2, h - gh), Size(gw, gh), style = st)
+                },
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth()) { d.awayLineup?.let { HalfPitch(groupLines(it)) } }
+            Box(Modifier.weight(1f).fillMaxWidth()) { d.homeLineup?.let { HalfPitch(groupLines(it).reversed()) } }
         }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.45f)))
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            d.homeLineup?.let { HalfPitch(groupLines(it).reversed()) }
-        }
+        Box(Modifier.padding(14.dp)) { TeamHeader(d.match.home, d.homeLineup?.formation)() }
     }
-    TeamHeader(d.match.home, d.homeLineup?.formation)()
 }
 
 @Composable
 private fun HalfPitch(lines: List<List<LineupPlayer>>) {
-    Column(Modifier.fillMaxSize().padding(vertical = 10.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+    Column(Modifier.fillMaxSize().padding(vertical = 14.dp), verticalArrangement = Arrangement.SpaceEvenly) {
         lines.forEach { line ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 line.forEach { p -> PlayerDot(p) }
@@ -383,35 +401,33 @@ private fun HalfPitch(lines: List<List<LineupPlayer>>) {
 
 @Composable
 private fun PlayerDot(p: LineupPlayer) {
-    Column(Modifier.width(68.dp).link { if (p.id > 0) it.player(p.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(46.dp)) {
-            val numberDot: @Composable () -> Unit = {
-                Box(Modifier.fillMaxSize().clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Text("${p.number}", color = Color(0xFF14532D), fontWeight = FontWeight.Bold)
-                }
-            }
-            if (p.id > 0) {
-                coil.compose.SubcomposeAsyncImage(
-                    model = "https://media.api-sports.io/football/players/${p.id}.png",
-                    contentDescription = p.name,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape).background(Color.White).border(2.dp, Color.White, CircleShape),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    loading = { numberDot() },
-                    error = { numberDot() },
-                )
-                Text(
-                    "${p.number}", Modifier.align(Alignment.BottomEnd).clip(CircleShape).background(Color(0xFF14532D)).padding(horizontal = 5.dp),
-                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                )
-            } else {
-                numberDot()
+    Column(Modifier.width(74.dp).link { if (p.id > 0) it.player(p.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+        val numberDot: @Composable () -> Unit = {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                Text("${p.number}", color = Color(0xFF16191F), fontWeight = FontWeight.Bold)
             }
         }
+        if (p.id > 0) {
+            coil.compose.SubcomposeAsyncImage(
+                model = "https://media.api-sports.io/football/players/${p.id}.png",
+                contentDescription = p.name,
+                modifier = Modifier.size(46.dp).clip(CircleShape).background(Color.White),
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                loading = { numberDot() },
+                error = { numberDot() },
+            )
+        } else {
+            numberDot()
+        }
+        val parts = p.name.split(' ').filter { it.isNotBlank() }
+        val short = if (parts.size >= 2) "${parts.first().first()}. ${parts.drop(1).joinToString(" ")}" else p.name
         Text(
-            p.name.substringAfterLast(' '),
+            "${p.number} $short",
             color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
     }
 }
