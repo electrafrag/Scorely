@@ -1,5 +1,6 @@
 package com.scorely.app.ui
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,7 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -69,73 +72,72 @@ object Palettes {
     fun colors(index: Int, hue: Float): List<Color> = if (index in all.indices) all[index].colors else custom(hue)
 }
 
-/** Slowly drifting colour blobs, like Apple Music's now-playing background. */
+/**
+ * Apple Music-style background: a few huge, heavily blurred colour shapes drifting slowly.
+ * All motion uses whole multiples of the phase so the loop has no visible jump.
+ */
 @Composable
 fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "backdrop")
     val phase by t.animateFloat(
         0f, (2 * PI).toFloat(),
-        infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Restart),
+        infiniteRepeatable(tween(45_000, easing = LinearEasing), RepeatMode.Restart),
         label = "phase",
     )
-    val c0 by animateColorAsState(colors[0], tween(900), label = "c0")
-    val c1 by animateColorAsState(colors[1], tween(900), label = "c1")
-    val c2 by animateColorAsState(colors[2], tween(900), label = "c2")
-    val c3 by animateColorAsState(colors[3], tween(900), label = "c3")
+    val c0 by animateColorAsState(colors[0], tween(1200), label = "c0")
+    val c1 by animateColorAsState(colors[1], tween(1200), label = "c1")
+    val c2 by animateColorAsState(colors[2], tween(1200), label = "c2")
+    val c3 by animateColorAsState(colors[3], tween(1200), label = "c3")
+    val soft = Build.VERSION.SDK_INT >= 31
 
-    Canvas(modifier.fillMaxSize().background(Color(0xFF080B12))) {
-        val w = size.width
-        val h = size.height
-        val r = maxOf(w, h) * 0.8f
-        fun blob(color: Color, cx: Float, cy: Float, rad: Float) {
-            val center = Offset(cx, cy)
-            drawCircle(
-                Brush.radialGradient(listOf(color.copy(alpha = 0.6f), Color.Transparent), center = center, radius = rad),
-                radius = rad,
-                center = center,
-            )
+    Box(modifier.fillMaxSize().background(Color(0xFF050914))) {
+        Canvas(Modifier.fillMaxSize().then(if (soft) Modifier.blur(80.dp) else Modifier)) {
+            val w = size.width
+            val h = size.height
+            fun blob(color: Color, cx: Float, cy: Float, rx: Float, ry: Float) {
+                if (soft) {
+                    drawOval(color.copy(alpha = 0.9f), Offset(cx - rx, cy - ry), Size(rx * 2, ry * 2))
+                } else {
+                    val center = Offset(cx, cy)
+                    drawCircle(
+                        Brush.radialGradient(listOf(color.copy(alpha = 0.7f), Color.Transparent), center = center, radius = rx),
+                        radius = rx,
+                        center = center,
+                    )
+                }
+            }
+            blob(c0, w * (0.15f + 0.25f * sin(phase)), h * (0.15f + 0.1f * cos(phase)), w * 0.75f, h * 0.28f)
+            blob(c1, w * (0.9f - 0.25f * sin(phase + 1f)), h * (0.42f + 0.1f * sin(phase * 2f)), w * 0.7f, h * 0.3f)
+            blob(c2, w * (0.2f + 0.3f * cos(phase + 2f)), h * (0.75f + 0.08f * sin(phase)), w * 0.8f, h * 0.28f)
+            blob(c3, w * (0.8f + 0.2f * sin(phase * 2f)), h * (1.0f + 0.05f * cos(phase)), w * 0.7f, h * 0.25f)
         }
-        blob(c0, w * (0.25f + 0.2f * sin(phase)), h * (0.2f + 0.12f * cos(phase * 1.3f)), r)
-        blob(c1, w * (0.8f + 0.15f * cos(phase * 0.8f)), h * (0.35f + 0.15f * sin(phase * 1.1f)), r * 0.9f)
-        blob(c2, w * (0.3f + 0.2f * cos(phase * 1.2f)), h * (0.75f + 0.1f * sin(phase)), r * 0.9f)
-        blob(c3, w * (0.75f + 0.15f * sin(phase * 0.9f)), h * (0.9f + 0.08f * cos(phase * 1.4f)), r * 0.8f)
-        drawRect(Color.Black.copy(alpha = 0.38f))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)))
     }
 }
 
-/** Instagram-stories-style sport selector. */
+/** Compact sport selector. */
 @Composable
-fun StoriesRow(selected: Sport, ring: List<Color>, onSelect: (Sport) -> Unit) {
+fun SportChips(selected: Sport, onSelect: (Sport) -> Unit) {
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(Sport.entries) { s ->
             val sel = s == selected
-            Column(Modifier.clickable { onSelect(s) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier
-                        .size(66.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (sel) Brush.sweepGradient(ring + ring.first())
-                            else Brush.linearGradient(listOf(Color(0xFF64748B), Color(0xFF334155))),
-                        )
-                        .padding(3.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF0B1020)),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(s.icon, fontSize = 28.sp) }
-                }
-                Spacer(Modifier.size(4.dp))
+            Row(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = if (sel) 0.2f else 0.07f))
+                    .clickable { onSelect(s) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(s.icon)
+                Spacer(Modifier.width(6.dp))
                 Text(
                     s.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                    color = if (sel) Color.White else Color.White.copy(alpha = 0.75f),
                 )
             }
         }

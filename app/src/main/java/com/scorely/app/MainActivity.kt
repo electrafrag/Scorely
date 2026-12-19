@@ -4,15 +4,29 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,10 +34,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,16 +53,16 @@ import com.scorely.app.data.Match
 import com.scorely.app.data.MatchStatus
 import com.scorely.app.ui.AnimatedBackdrop
 import com.scorely.app.ui.AppHeader
-import com.scorely.app.ui.NewsScreen
-import com.scorely.app.ui.PaletteDialog
-import com.scorely.app.ui.StoriesRow
 import com.scorely.app.ui.FollowingScreen
 import com.scorely.app.ui.MatchScreen
+import com.scorely.app.ui.NewsScreen
+import com.scorely.app.ui.PaletteDialog
 import com.scorely.app.ui.RacingOverview
 import com.scorely.app.ui.RacingStandings
 import com.scorely.app.ui.ScoresScreen
 import com.scorely.app.ui.ScorelyTheme
 import com.scorely.app.ui.SettingsScreen
+import com.scorely.app.ui.SportChips
 import com.scorely.app.ui.StandingsScreen
 
 class MainActivity : ComponentActivity() {
@@ -76,33 +96,15 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showPalette by remember { mutableStateOf(false) }
     val racing = vm.sport.racing
-    val icons = listOf(if (racing) "🏁" else "⚽", "📊", "📰", "⭐", "⚙")
     val liveCount = vm.matches.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
     Scaffold(
         containerColor = Color.Transparent,
-        bottomBar = {
-            NavigationBar(containerColor = Color.Black.copy(alpha = 0.5f)) {
-                icons.forEachIndexed { i, icon ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = {
-                            Text(
-                                icon,
-                                fontSize = if (tab == i) 26.sp else 22.sp,
-                                modifier = Modifier.alpha(if (tab == i) 1f else 0.55f),
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
-                    )
-                }
-            }
-        },
+        bottomBar = { FloatingBar(tab) { tab = it } },
     ) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
             if (tab <= 2) {
                 AppHeader(if (racing) 0 else liveCount) { showPalette = true }
-                StoriesRow(vm.sport, vm.backdropColors) { vm.selectSport(it) }
+                SportChips(vm.sport) { vm.selectSport(it) }
             }
             Box(Modifier.weight(1f)) {
                 when (tab) {
@@ -117,5 +119,86 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
     }
     if (showPalette) {
         PaletteDialog(vm.paletteIndex, vm.hue, { vm.setPalette(it) }, { vm.updateHue(it) }) { showPalette = false }
+    }
+}
+
+/** Floating pill bar with a highlighted selected tab. */
+@Composable
+private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(36.dp))
+                .background(Color(0xFF16181D).copy(alpha = 0.94f))
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(5) { i ->
+                val sel = i == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(26.dp))
+                        .background(if (sel) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                        .clickable { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val tint = if (sel) Color.White else Color.White.copy(alpha = 0.7f)
+                    when (i) {
+                        0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Scores", tint = tint)
+                        1 -> BarsIcon(sel, tint)
+                        2 -> NewsIcon(sel, tint)
+                        3 -> Icon(if (sel) Icons.Filled.Star else Icons.Outlined.Star, "Following", tint = tint)
+                        else -> Icon(if (sel) Icons.Filled.Settings else Icons.Outlined.Settings, "Settings", tint = tint)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarsIcon(selected: Boolean, color: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val bw = w * 0.22f
+        val stroke = 2.dp.toPx()
+        listOf(0.5f, 0.9f, 0.7f).forEachIndexed { i, f ->
+            val x = w * (0.1f + i * 0.31f)
+            val top = h * (1f - f)
+            if (selected) {
+                drawRoundRect(color, Offset(x, top), Size(bw, h * f), CornerRadius(bw / 3))
+            } else {
+                drawRoundRect(
+                    color, Offset(x + stroke / 2, top + stroke / 2), Size(bw - stroke, h * f - stroke),
+                    CornerRadius(bw / 3), style = Stroke(stroke),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NewsIcon(selected: Boolean, color: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        if (selected) {
+            drawRoundRect(color, Offset(w * 0.1f, h * 0.12f), Size(w * 0.8f, h * 0.76f), CornerRadius(w * 0.12f))
+        } else {
+            drawRoundRect(
+                color, Offset(w * 0.1f + stroke / 2, h * 0.12f + stroke / 2),
+                Size(w * 0.8f - stroke, h * 0.76f - stroke), CornerRadius(w * 0.12f), style = Stroke(stroke),
+            )
+        }
+        val lineColor = if (selected) Color(0xFF16181D) else color
+        listOf(0.35f, 0.5f, 0.65f).forEach { y ->
+            drawLine(lineColor, Offset(w * 0.27f, h * y), Offset(w * 0.73f, h * y), stroke * 0.8f, StrokeCap.Round)
+        }
     }
 }
