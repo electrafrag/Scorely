@@ -16,6 +16,15 @@ android {
         versionName = "0.7.0"
     }
 
+    // One fixed debug key so every CI build is signed the same and installs as an update.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("scorely-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
