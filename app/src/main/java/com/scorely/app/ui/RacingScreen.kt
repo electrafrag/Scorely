@@ -90,7 +90,7 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(24.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
@@ -329,7 +329,7 @@ private fun DriverLine(d: DriverStanding) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -355,7 +355,7 @@ private fun TeamLine(t: TeamStanding) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

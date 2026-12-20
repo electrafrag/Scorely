@@ -72,7 +72,7 @@ private fun NewsCard(n: NewsItem, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(24.dp))
             .pressClickable(onClick = onClick),
     ) {
         if (n.imageUrl != null) {

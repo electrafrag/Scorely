@@ -1,13 +1,23 @@
 package com.scorely.app.ui
 
 import androidx.compose.animation.core.Spring
+import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -42,39 +52,84 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 
 // ------------------------------------------------------------------ surfaces
 
-/** Liquid-glass surface: a soft vertical sheen plus a thin lit rim along the top edge. Clip the shape first. */
+/**
+ * Liquid-glass surface: translucent body so the animated backdrop shows through, a soft top sheen,
+ * a light rim around the whole edge, and a fade-and-rise entrance. Pair with clip(shape) of the same shape.
+ */
 @Composable
-fun Modifier.glassBg(): Modifier {
+fun Modifier.glassBg(shape: Shape = RoundedCornerShape(24.dp)): Modifier {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    return this.drawBehind {
-        val fill = if (dark) listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f))
-        else listOf(Color.White.copy(alpha = 0.88f), Color.White.copy(alpha = 0.66f))
-        drawRect(Brush.verticalGradient(fill))
-        val rim = if (dark) Color.White.copy(alpha = 0.34f) else Color.White
-        drawLine(
-            Brush.horizontalGradient(listOf(Color.Transparent, rim, Color.Transparent)),
-            Offset(0f, 0.8.dp.toPx()), Offset(size.width, 0.8.dp.toPx()), 1.6.dp.toPx(),
-        )
-        drawRect(
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.07f else 0.35f), Color.Transparent), endY = 46.dp.toPx()),
-            size = Size(size.width, 46.dp.toPx()),
-        )
-    }
+    val reduce = LocalReduceMotion.current
+    var shown by remember { mutableStateOf(reduce) }
+    LaunchedEffect(Unit) { shown = true }
+    val a by animateFloatAsState(if (shown) 1f else 0f, if (reduce) tween(0) else tween(420), label = "appear")
+    return this
+        .graphicsLayer {
+            alpha = a
+            translationY = (1f - a) * 18.dp.toPx()
+        }
+        .drawBehind {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val body = if (dark) listOf(Color.White.copy(alpha = 0.13f), Color.White.copy(alpha = 0.05f))
+            else listOf(Color.White.copy(alpha = 0.8f), Color.White.copy(alpha = 0.58f))
+            drawOutline(outline, Brush.verticalGradient(body))
+            drawOutline(
+                outline,
+                Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.16f else 0.5f), Color.Transparent), endY = size.height * 0.55f),
+            )
+            val rim = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = if (dark) 0.6f else 1f), Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = if (dark) 0.28f else 0.8f)),
+                start = Offset.Zero, end = Offset(size.width, size.height),
+            )
+            drawOutline(outline, rim, style = Stroke(1.2.dp.toPx()))
+        }
 }
 
 // ------------------------------------------------------------------ interaction
 
-/** Clickable with a soft spring press-down, no ripple. */
+/** Clickable with a springy squish and a liquid ripple that spreads from the touch point. */
 fun Modifier.pressClickable(enabled: Boolean = true, onClick: () -> Unit): Modifier = composed {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
     val reduce = LocalReduceMotion.current
+    val scope = rememberCoroutineScope()
+    val ripple = remember { Animatable(1f) }
+    var touch by remember { mutableStateOf(Offset.Zero) }
+    var pressed by remember { mutableStateOf(false) }
+    val current by rememberUpdatedState(onClick)
     val s by animateFloatAsState(
-        if (pressed && enabled && !reduce) 0.965f else 1f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium), label = "press",
+        if (pressed && enabled && !reduce) 0.96f else 1f,
+        spring(dampingRatio = 0.55f, stiffness = 600f), label = "press",
     )
-    this.graphicsLayer { scaleX = s; scaleY = s }
-        .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
+    this
+        .graphicsLayer { scaleX = s; scaleY = s }
+        .drawWithContent {
+            drawContent()
+            val r = ripple.value
+            if (r < 1f) {
+                val radius = maxOf(1f, r * size.maxDimension * 1.1f)
+                drawCircle(
+                    Brush.radialGradient(listOf(Color.White.copy(alpha = 0.26f * (1f - r)), Color.Transparent), center = touch, radius = radius),
+                    radius = radius, center = touch,
+                )
+            }
+        }
+        .pointerInput(enabled) {
+            if (enabled) {
+                detectTapGestures(
+                    onPress = { off ->
+                        touch = off
+                        pressed = true
+                        if (!reduce) scope.launch { ripple.snapTo(0f); ripple.animateTo(1f, tween(620)) }
+                        tryAwaitRelease()
+                        pressed = false
+                    },
+                    onTap = { current() },
+                )
+            }
+        }
+        .semantics {
+            role = Role.Button
+            if (enabled) onClick { current(); true }
+        }
 }
 
 /** Fade and rise into place, delayed by position so groups appear one after another. */

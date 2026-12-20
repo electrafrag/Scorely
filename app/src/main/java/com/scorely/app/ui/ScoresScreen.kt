@@ -192,7 +192,7 @@ private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .glassBg(),
+            .glassBg(RoundedCornerShape(24.dp)),
     ) {
         Row(
             Modifier.fillMaxWidth().link { it.league(list.first().leagueId) }.padding(horizontal = 16.dp, vertical = 13.dp),

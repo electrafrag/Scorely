@@ -1,6 +1,8 @@
 package com.scorely.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,7 +138,7 @@ private fun LeagueTable(vm: AppViewModel, id: Int, season: Int?) {
 @Composable
 private fun TableLine(r: TableRow) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).glassBg().padding(horizontal = 4.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).glassBg(RoundedCornerShape(10.dp)).padding(horizontal = 4.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(4.dp).height(22.dp).background(zoneColor(r.description) ?: Color.Transparent))
@@ -181,7 +183,7 @@ private fun LeagueRanking(vm: AppViewModel, id: Int, season: Int?, assists: Bool
                 items(f.data.size) { i ->
                     val p = f.data[i]
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${i + 1}", Modifier.width(26.dp), fontWeight = FontWeight.Bold)
@@ -306,7 +308,7 @@ private fun TeamSquad(vm: AppViewModel, id: Int) {
                         item { Text(if (pos.isBlank()) "Other" else pos + "s", Modifier.padding(top = 8.dp), fontWeight = FontWeight.Bold) }
                         items(group) { p ->
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg()
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp))
                                     .link { it.player(p.id) }.padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -532,7 +534,7 @@ fun SearchScreen(vm: AppViewModel) {
             trailingIcon = if (query.isNotEmpty()) ({ Box(Modifier.pressClickable { query = "" }.padding(12.dp)) { Glyph(GlyphKind.CLOSE, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) } }) else null,
         )
         if (submitted.isEmpty()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (query.isNotEmpty()) Text("Type at least 3 characters.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (history.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -544,6 +546,7 @@ fun SearchScreen(vm: AppViewModel) {
                         Text(h, Modifier.fillMaxWidth().pressClickable { query = h }.padding(vertical = 8.dp))
                     }
                 }
+                if (vm.api.hasKey) PopularSections(vm)
                 SectionTitle("Top leagues")
                 TopLeagues()
                 Spacer(Modifier.height(90.dp))
@@ -586,7 +589,7 @@ fun SearchScreen(vm: AppViewModel) {
 @Composable
 private fun HitRow(onClick: () -> Unit, title: String, sub: String?, icon: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().pressClickable(onClick = onClick).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp)).pressClickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
@@ -614,7 +617,7 @@ fun TopLeagues() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ApiFootballProvider.LEAGUES.forEach { l ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg()
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp))
                     .pressClickable { nav?.league?.invoke(l.id) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -635,4 +638,34 @@ fun FootballLeaguesTab() {
             Spacer(Modifier.height(90.dp))
         }
     }
+}
+
+@Composable
+private fun PopularSections(vm: AppViewModel) {
+    val nav = LocalNav.current
+    Loaded("popular", { vm.api.popular() }, { f ->
+        if (f.data.teams.isNotEmpty()) {
+            SectionTitle("Popular teams")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                f.data.teams.distinctBy { it.id }.forEach { t ->
+                    Column(Modifier.width(72.dp).pressClickable { nav?.team?.invoke(t.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        TeamLogo(t, 52.dp)
+                        Text(t.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        if (f.data.players.isNotEmpty()) {
+            SectionTitle("Popular players")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                f.data.players.distinctBy { it.id }.forEach { p ->
+                    Column(Modifier.width(72.dp).pressClickable { nav?.player?.invoke(p.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                        Avatar(p.photo, p.name, 56.dp)
+                        Text(p.name.substringAfterLast(' '), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        SourceLine(f)
+    })
 }

@@ -70,7 +70,7 @@ private const val STEPS = 7
 fun OnboardingScreen(vm: AppViewModel) {
     var step by rememberSaveable { mutableIntStateOf(0) }
     var name by rememberSaveable { mutableStateOf(vm.userName) }
-    var key by rememberSaveable { mutableStateOf(vm.prefs.apiKey) }
+    var key by rememberSaveable { mutableStateOf(vm.prefs.storedApiKey) }
     val ctx = LocalContext.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> vm.setNotifications(granted) }
 
@@ -402,7 +402,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val fmt = DateTimeFormatter.ofPattern("d MMM HH:mm")
                     vm.notifLog.forEach { n ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp)).padding(12.dp)) {
                             Text(n.title, fontWeight = FontWeight.Bold)
                             Text(n.text)
                             Text(Instant.ofEpochMilli(n.at).atZone(ZoneId.systemDefault()).format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

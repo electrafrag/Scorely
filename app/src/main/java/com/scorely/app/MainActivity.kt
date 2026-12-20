@@ -105,7 +105,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ScorelyTheme(vm.darkTheme) { App(vm) } }
+        setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            // Slightly more compact than the system size so more fits on screen.
+            CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * 0.86f, d.fontScale * 0.92f)) {
+                ScorelyTheme(vm.darkTheme) { App(vm) }
+            }
+        }
     }
 }
 
@@ -126,9 +132,9 @@ private fun App(vm: AppViewModel) {
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled, com.scorely.app.ui.LocalReduceMotion provides reduce) {
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(380.dp)) {
+        Box(Modifier.fillMaxSize()) {
             AnimatedBackdrop(vm.backdropColors, vm.darkTheme)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, (if (vm.darkTheme) Color.Black else Color.White).copy(alpha = 0.4f)))))
         }
         vm.update?.let { u -> UpdateDialog(vm, u) }
         if (!vm.onboarded) {

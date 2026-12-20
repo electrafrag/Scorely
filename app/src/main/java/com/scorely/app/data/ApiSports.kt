@@ -66,6 +66,7 @@ data class InjuryRow(val type: String, val reason: String, val date: String, val
 data class TeamHit(val team: Team, val country: String?)
 data class PlayerHit(val id: Int, val name: String, val age: Int?, val nationality: String?, val photo: String?)
 data class LeagueHit(val id: Int, val name: String, val logo: String?, val country: String?)
+data class Popular(val teams: List<Team>, val players: List<PlayerStat>)
 data class SearchResults(val teams: List<TeamHit>, val players: List<PlayerHit>, val leagues: List<LeagueHit>)
 
 // ---------------------------------------------------------------- client
@@ -355,5 +356,20 @@ class ApiSports(context: Context, private val key: String) {
             SearchResults(t.getOrNull()?.data.orEmpty(), p.getOrNull()?.data.orEmpty(), l.getOrNull()?.data.orEmpty()),
             at, listOfNotNull(t.getOrNull(), p.getOrNull(), l.getOrNull()).any { it.stale },
         )
+    }
+
+    /** Top clubs and top scorers of the big leagues, built from cached standings and scorer lists. */
+    suspend fun popular(): Fetched<Popular> = coroutineScope {
+        val tables = listOf(39, 140, 135, 78, 61).map { id -> async { runCatching { standings(id, null) } } }
+        val scorers = listOf(39, 140, 135).map { id -> async { runCatching { topScorers(id, null) } } }
+        val t = tables.map { it.await() }
+        val p = scorers.map { it.await() }
+        val ok = t.mapNotNull { it.getOrNull() } + emptyList()
+        val okP = p.mapNotNull { it.getOrNull() }
+        if (ok.isEmpty() && okP.isEmpty()) throw (t.firstOrNull()?.exceptionOrNull() ?: IOException("Nothing to show"))
+        val teams = ok.flatMap { f -> f.data.firstOrNull()?.rows?.take(4)?.map { it.team }.orEmpty() }
+        val players = okP.flatMap { it.data.take(5) }
+        val at = (ok.map { it.at } + okP.map { it.at }).min()
+        Fetched(Popular(teams, players), at, (ok.map { it.stale } + okP.map { it.stale }).any { it })
     }
 }

@@ -152,7 +152,7 @@ fun FollowingScreen(vm: AppViewModel) {
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
-    var key by remember { mutableStateOf(vm.prefs.apiKey) }
+    var key by remember { mutableStateOf(vm.prefs.storedApiKey) }
     var smKey by remember { mutableStateOf(vm.prefs.sportmonksKey) }
     var demo by remember { mutableStateOf(vm.prefs.forceDemo) }
     var notif by remember { mutableStateOf(vm.prefs.notifications) }

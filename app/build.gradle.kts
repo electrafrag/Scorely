@@ -16,6 +16,7 @@ android {
         versionCode = buildNumber
         versionName = "0.7.$buildNumber"
         buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
+        buildConfigField("String", "DEFAULT_API_KEY", "\"${System.getenv("API_SPORTS_KEY")?.takeIf { it.isNotBlank() } ?: file("default_api_key.txt").takeIf { it.exists() }?.readText()?.trim().orEmpty()}\"")
     }
 
     // One fixed debug key so every CI build is signed the same and installs as an update.

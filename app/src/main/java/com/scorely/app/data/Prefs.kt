@@ -5,9 +5,13 @@ import android.content.Context
 class Prefs(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("scorely", Context.MODE_PRIVATE)
 
+    /** Key typed by the user, or the one baked in at build time (from the API_SPORTS_KEY CI secret). */
     var apiKey: String
-        get() = sp.getString("api_key", "") ?: ""
+        get() = (sp.getString("api_key", "") ?: "").ifBlank { com.scorely.app.BuildConfig.DEFAULT_API_KEY }
         set(v) = sp.edit().putString("api_key", v.trim()).apply()
+
+    /** Only what the user typed; never the built-in key. */
+    val storedApiKey: String get() = sp.getString("api_key", "") ?: ""
 
     var sportmonksKey: String
         get() = sp.getString("sportmonks_key", "") ?: ""

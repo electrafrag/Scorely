@@ -461,7 +461,7 @@ private fun OddBox(label: String, value: Double, modifier: Modifier) {
     Column(
         modifier
             .clip(RoundedCornerShape(16.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(16.dp))
             .padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -523,7 +523,7 @@ private fun ScoreTab(d: MatchDetail) {
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .glassBg()
+                    .glassBg(RoundedCornerShape(20.dp))
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -573,7 +573,7 @@ private fun BookmakerTable(d: MatchDetail) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(20.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -667,7 +667,7 @@ private fun H2HTab(d: MatchDetail) {
 private fun MarketsPanel(d: MatchDetail) {
     d.markets.forEach { m ->
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg(RoundedCornerShape(20.dp)).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(m.name, fontWeight = FontWeight.Bold)

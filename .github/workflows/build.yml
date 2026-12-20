@@ -25,6 +25,8 @@ jobs:
           gradle-version: 8.9
 
       - name: Build debug APK
+        env:
+          API_SPORTS_KEY: ${{ secrets.API_SPORTS_KEY }}
         run: gradle assembleDebug --stacktrace -PbuildNumber=${{ github.run_number }}
 
       - name: Name the APK

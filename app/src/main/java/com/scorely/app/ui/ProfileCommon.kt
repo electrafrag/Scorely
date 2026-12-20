@@ -127,7 +127,7 @@ fun SkeletonList(rows: Int = 6) {
 @Composable
 fun ErrorBox(msg: String, needsKey: Boolean, onRetry: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).glassBg().padding(20.dp),
+        Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).glassBg(RoundedCornerShape(24.dp)).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -181,7 +181,7 @@ fun ProfileScaffold(title: String, onBack: () -> Unit, content: @Composable () -
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassBg().padding(14.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassBg(RoundedCornerShape(24.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
@@ -239,7 +239,7 @@ fun MatchLine(m: Match, perspectiveTeam: Int? = null) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .glassBg()
+            .glassBg(RoundedCornerShape(20.dp))
             .pressClickable { nav?.match?.invoke(m.id) }
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
