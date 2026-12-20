@@ -41,6 +41,47 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var followed by mutableStateOf(prefs.followed); private set
 
+    var onboarded by mutableStateOf(prefs.onboarded); private set
+    var userName by mutableStateOf(prefs.userName); private set
+    var darkTheme by mutableStateOf(prefs.darkTheme); private set
+    var favSports by mutableStateOf(prefs.favSports); private set
+    var favLeagues by mutableStateOf(prefs.favLeagues); private set
+    var favPlayers by mutableStateOf(prefs.favPlayers); private set
+    var notifLog by mutableStateOf(prefs.notifLog); private set
+    var notifSeen by mutableStateOf(prefs.notifSeen); private set
+    var notificationsOn by mutableStateOf(prefs.notifications); private set
+    val unread get() = notifLog.count { it.at > notifSeen }
+
+    fun refreshNotifLog() { notifLog = prefs.notifLog }
+    fun markNotificationsSeen() { notifSeen = System.currentTimeMillis(); prefs.notifSeen = notifSeen }
+    fun clearNotifLog() { prefs.notifLog = emptyList(); notifLog = emptyList() }
+    fun setNotifications(on: Boolean) {
+        prefs.notifications = on
+        notificationsOn = on
+        NotificationScheduler.apply(getApplication<Application>(), on)
+    }
+    fun setDark(v: Boolean) { darkTheme = v; prefs.darkTheme = v }
+    fun setUserName(v: String) { prefs.userName = v; userName = prefs.userName }
+    fun toggleFavSport(s: Sport) {
+        val n = if (s.name in favSports) favSports - s.name else favSports + s.name
+        favSports = n; prefs.favSports = n
+    }
+    fun toggleFavLeague(item: com.scorely.app.data.FavItem) {
+        val n = if (favLeagues.any { it.id == item.id }) favLeagues.filter { it.id != item.id } else favLeagues + item
+        favLeagues = n; prefs.favLeagues = n
+    }
+    fun toggleFavPlayer(item: com.scorely.app.data.FavItem) {
+        val n = if (favPlayers.any { it.id == item.id }) favPlayers.filter { it.id != item.id } else favPlayers + item
+        favPlayers = n; prefs.favPlayers = n
+    }
+    fun setApiKey(key: String) {
+        prefs.apiKey = key
+        repo = Repository(prefs)
+        api = com.scorely.app.data.ApiSports(getApplication<Application>(), prefs.apiKey)
+        leagues = repo.leagues(sport)
+    }
+    fun finishOnboarding() { prefs.onboarded = true; onboarded = true }
+
     var detail by mutableStateOf<MatchDetail?>(null); private set
     private var detailId: Int? = null
 
@@ -202,6 +243,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.sportmonksKey = sportmonksKey
         prefs.forceDemo = forceDemo
         prefs.notifications = notifications
+        notificationsOn = notifications
         NotificationScheduler.apply(getApplication<Application>(), notifications)
         repo = Repository(prefs)
         api = com.scorely.app.data.ApiSports(getApplication<Application>(), prefs.apiKey)

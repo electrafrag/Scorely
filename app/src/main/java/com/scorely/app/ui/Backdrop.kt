@@ -80,7 +80,9 @@ object Palettes {
  * All motion uses whole multiples of the phase so the loop has no visible jump.
  */
 @Composable
-fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
+fun AnimatedBackdrop(colorsIn: List<Color>, dark: Boolean = true, modifier: Modifier = Modifier) {
+    val bg = if (dark) Color.Black else AppBackgroundLight
+    val colors = if (dark) colorsIn else listOf(colorsIn[0], bg, colorsIn[2], bg)
     val t = rememberInfiniteTransition(label = "backdrop")
     val phase by t.animateFloat(
         0f, (2 * PI).toFloat(),
@@ -93,7 +95,7 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
     val c3 by animateColorAsState(colors[3], tween(1200), label = "c3")
     val soft = Build.VERSION.SDK_INT >= 31
 
-    Box(modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier.fillMaxSize().background(bg)) {
         Canvas(Modifier.fillMaxSize().then(if (soft) Modifier.blur(80.dp) else Modifier)) {
             val w = size.width
             val h = size.height
@@ -114,7 +116,7 @@ fun AnimatedBackdrop(colors: List<Color>, modifier: Modifier = Modifier) {
             blob(c2, w * (0.2f + 0.36f * cos(phase + 2f)), h * (0.75f + 0.12f * sin(phase)), w * 0.8f, h * 0.28f)
             blob(c3, w * (0.8f + 0.28f * sin(phase * 2f)), h * (1.0f + 0.08f * cos(phase)), w * 0.7f, h * 0.25f)
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
+        Box(Modifier.fillMaxSize().background(if (dark) Color.Black.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.45f)))
     }
 }
 
@@ -127,10 +129,11 @@ fun SportChips(selected: Sport, onSelect: (Sport) -> Unit) {
     ) {
         items(Sport.entries) { s ->
             val sel = s == selected
+            val fg = MaterialTheme.colorScheme.onBackground
             Row(
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(Color.White.copy(alpha = if (sel) 0.2f else 0.07f))
+                    .background(fg.copy(alpha = if (sel) 0.2f else 0.08f))
                     .clickable { onSelect(s) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -140,7 +143,7 @@ fun SportChips(selected: Sport, onSelect: (Sport) -> Unit) {
                 Text(
                     s.label,
                     fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                    color = if (sel) Color.White else Color.White.copy(alpha = 0.75f),
+                    color = if (sel) fg else fg.copy(alpha = 0.75f),
                 )
             }
         }

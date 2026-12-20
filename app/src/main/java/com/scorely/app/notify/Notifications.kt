@@ -29,6 +29,7 @@ object Notifier {
     private const val CHANNEL = "match_updates"
 
     fun show(ctx: Context, id: Int, title: String, text: String) {
+        Prefs(ctx).logNotification(title, text)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return

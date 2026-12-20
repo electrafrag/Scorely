@@ -97,7 +97,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
                 MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
                 val football = d.match.sport == Sport.FOOTBALL
                 val titles = if (football) listOf("Live", "Events", "Shots", "Stats", "Lineups", "H2H", "Odds") else listOf("Score", "Stats", "Odds")
-                ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp, containerColor = Color.Transparent, contentColor = Color.White) {
+                ScrollableTabRow(selectedTabIndex = tab.coerceIn(0, titles.size - 1), edgePadding = 8.dp, containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
                     titles.forEachIndexed { i, t ->
                         Tab(selected = tab.coerceIn(0, titles.size - 1) == i, onClick = { tab = i }, text = { Text(t) })
                     }
@@ -141,7 +141,7 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", color = Color.White, fontSize = 22.sp) }
+            TextButton(onClick = onBack) { Text("←", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp) }
             LeagueLogo(m.leagueLogo, 20.dp)
             Spacer(Modifier.width(8.dp))
             Text(

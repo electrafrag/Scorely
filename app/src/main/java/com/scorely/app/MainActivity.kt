@@ -27,6 +27,15 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import com.scorely.app.ui.TabChips
+import com.scorely.app.ui.ProfileTab
+import com.scorely.app.ui.ProfileScaffold
+import com.scorely.app.ui.OnboardingScreen
+import com.scorely.app.ui.NotificationsScreen
+import com.scorely.app.ui.HomeFeed
+import com.scorely.app.ui.AppBackgroundLight
+import com.scorely.app.ui.AppBackgroundDark
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -80,7 +89,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ScorelyTheme { App(vm) } }
+        setContent { ScorelyTheme(vm.darkTheme) { App(vm) } }
     }
 }
 
@@ -94,14 +103,18 @@ private fun App(vm: AppViewModel) {
         )
     }
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
-    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = Color(0xFF0B0D12), contentColor = Color.White) {
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(380.dp)) {
-            AnimatedBackdrop(vm.backdropColors)
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF0B0D12)))))
+            AnimatedBackdrop(vm.backdropColors, vm.darkTheme)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight))))
         }
-        NavHost(nav, startDestination = "home") {
-            composable("home") { HomeScreen(vm) { nav.navigate("match/${it.id}") } }
+        if (!vm.onboarded) {
+            OnboardingScreen(vm)
+        } else NavHost(nav, startDestination = "home") {
+            composable("home") { HomeScreen(vm, { nav.navigate("match/${it.id}") }, { nav.navigate("notifications") }, { nav.navigate("settings") }) }
+            composable("notifications") { NotificationsScreen(vm) { nav.popBackStack() } }
+            composable("settings") { ProfileScaffold("API keys & data sources", { nav.popBackStack() }) { SettingsScreen(vm) } }
             composable("league/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { e ->
                 LeagueScreen(vm, e.arguments!!.getInt("id")) { nav.popBackStack() }
             }
@@ -124,8 +137,9 @@ private fun App(vm: AppViewModel) {
 }
 
 @Composable
-private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
+private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit, onNotifications: () -> Unit, onSettings: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var scoresMode by rememberSaveable { mutableIntStateOf(0) }
     var showPalette by remember { mutableStateOf(false) }
     val racing = vm.sport.racing
     val liveCount = vm.matches.count { it.status == MatchStatus.LIVE || it.status == MatchStatus.HALFTIME }
@@ -134,18 +148,24 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
         bottomBar = { FloatingBar(tab) { tab = it } },
     ) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
-            if (tab <= 2) {
-                AppHeader(if (racing) 0 else liveCount) { showPalette = true }
-                SportChips(vm.sport) { vm.selectSport(it) }
+            if (tab != 2 && tab != 4) {
+                AppHeader(if (racing) 0 else liveCount, vm.unread, onNotifications) { showPalette = true }
             }
+            if (tab == 1 || tab == 3) SportChips(vm.sport) { vm.selectSport(it) }
+            if (tab == 1) TabChips(listOf("Matches", "Tables"), scoresMode) { scoresMode = it }
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    0 -> if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
-                    1 -> if (racing) RacingStandings(vm) else if (vm.sport == com.scorely.app.data.Sport.FOOTBALL && vm.api.hasKey) com.scorely.app.ui.FootballLeaguesTab() else StandingsScreen(vm)
-                    2 -> NewsScreen(vm)
-                    3 -> SearchScreen(vm)
-                    4 -> FollowingScreen(vm)
-                    else -> SettingsScreen(vm)
+                    0 -> HomeFeed(vm, onOpenMatch)
+                    1 -> if (scoresMode == 0) {
+                        if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
+                    } else {
+                        if (racing) RacingStandings(vm)
+                        else if (vm.sport == com.scorely.app.data.Sport.FOOTBALL && vm.api.hasKey) com.scorely.app.ui.FootballLeaguesTab()
+                        else StandingsScreen(vm)
+                    }
+                    2 -> SearchScreen(vm)
+                    3 -> NewsScreen(vm)
+                    else -> ProfileTab(vm, onNotifications, onSettings) { showPalette = true }
                 }
             }
         }
@@ -168,7 +188,7 @@ private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(6) { i ->
+            repeat(5) { i ->
                 val sel = i == selected
                 Box(
                     Modifier
@@ -181,12 +201,11 @@ private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
                 ) {
                     val tint = if (sel) Color.White else Color.White.copy(alpha = 0.7f)
                     when (i) {
-                        0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Scores", tint = tint)
+                        0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Home", tint = tint)
                         1 -> BarsIcon(sel, tint)
-                        2 -> NewsIcon(sel, tint)
-                        3 -> SearchIcon(tint)
-                        4 -> Icon(if (sel) Icons.Filled.Star else Icons.Outlined.Star, "Following", tint = tint)
-                        else -> Icon(if (sel) Icons.Filled.Settings else Icons.Outlined.Settings, "Settings", tint = tint)
+                        2 -> SearchIcon(tint)
+                        3 -> NewsIcon(sel, tint)
+                        else -> PersonIcon(sel, tint)
                     }
                 }
             }
@@ -234,5 +253,17 @@ private fun NewsIcon(selected: Boolean, color: Color) {
         listOf(0.35f, 0.5f, 0.65f).forEach { y ->
             drawLine(lineColor, Offset(w * 0.27f, h * y), Offset(w * 0.73f, h * y), stroke * 0.8f, StrokeCap.Round)
         }
+    }
+}
+
+@Composable
+private fun PersonIcon(selected: Boolean, color: Color) {
+    Canvas(Modifier.size(24.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = 2.dp.toPx()
+        val style = if (selected) androidx.compose.ui.graphics.drawscope.Fill else Stroke(stroke)
+        drawCircle(color, radius = w * 0.2f, center = Offset(w * 0.5f, h * 0.32f), style = style)
+        drawRoundRect(color, Offset(w * 0.18f, h * 0.62f), Size(w * 0.64f, h * 0.3f), CornerRadius(w * 0.2f), style = style)
     }
 }

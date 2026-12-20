@@ -112,7 +112,7 @@ fun <T> Loaded(key: Any?, load: suspend () -> Fetched<T>, content: @Composable (
 fun Skeleton(modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "sk")
     val a by t.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "a")
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.18f)).alpha(a))
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f)).alpha(a))
 }
 
 @Composable
@@ -198,10 +198,10 @@ fun TabChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 l,
                 Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (sel) Color.White.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.14f))
+                    .background(if (sel) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
                     .clickable { onSelect(i) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
-                color = if (sel) Color(0xFF16181D) else Color.White,
+                color = if (sel) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,

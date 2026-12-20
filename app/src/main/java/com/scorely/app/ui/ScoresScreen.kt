@@ -122,7 +122,7 @@ fun ScoresScreen(vm: AppViewModel, onOpen: (Match) -> Unit) {
 }
 
 @Composable
-fun AppHeader(liveCount: Int, onPalette: () -> Unit) {
+fun AppHeader(liveCount: Int, unread: Int, onBell: () -> Unit, onPalette: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -139,6 +139,10 @@ fun AppHeader(liveCount: Int, onPalette: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 Text("$liveCount live", color = LiveRed, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
             }
+        }
+        Box(Modifier.clickable(onClick = onBell).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)) {
+            Text("🔔", fontSize = 22.sp)
+            if (unread > 0) Box(Modifier.size(9.dp).clip(CircleShape).background(LiveRed).align(Alignment.TopEnd))
         }
         Text("🎨", Modifier.clickable(onClick = onPalette).padding(start = 12.dp, top = 4.dp, bottom = 4.dp), fontSize = 22.sp)
     }
@@ -253,7 +257,7 @@ fun LiveDot() {
 }
 
 @Composable
-private fun MatchRow(m: Match, onClick: () -> Unit) {
+fun MatchRow(m: Match, onClick: () -> Unit) {
     val live = m.status == MatchStatus.LIVE || m.status == MatchStatus.HALFTIME
     val scoreColor = if (live) LiveRed else MaterialTheme.colorScheme.onSurface
     Row(

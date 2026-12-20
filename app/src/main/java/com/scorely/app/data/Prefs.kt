@@ -51,4 +51,58 @@ class Prefs(context: Context) {
     var searchHistory: List<String>
         get() = (sp.getString("search_history", "") ?: "").split('\n').filter { it.isNotBlank() }
         set(v) = sp.edit().putString("search_history", v.take(8).joinToString("\n")).apply()
+
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
+
+    var userName: String
+        get() = sp.getString("user_name", "") ?: ""
+        set(v) = sp.edit().putString("user_name", v.trim()).apply()
+
+    var darkTheme: Boolean
+        get() = sp.getBoolean("dark_theme", true)
+        set(v) = sp.edit().putBoolean("dark_theme", v).apply()
+
+    /** Favourite sports as enum names. */
+    var favSports: Set<String>
+        get() = sp.getStringSet("fav_sports", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("fav_sports", v).apply()
+
+    var favLeagues: List<FavItem>
+        get() = readItems("fav_leagues")
+        set(v) = writeItems("fav_leagues", v)
+
+    var favPlayers: List<FavItem>
+        get() = readItems("fav_players")
+        set(v) = writeItems("fav_players", v)
+
+    private fun readItems(key: String): List<FavItem> = (sp.getString(key, "") ?: "").split('\n').mapNotNull { l ->
+        val p = l.split('|', limit = 3)
+        val id = p.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+        FavItem(id, p.getOrNull(1) ?: return@mapNotNull null, p.getOrNull(2)?.ifBlank { null })
+    }
+
+    private fun writeItems(key: String, v: List<FavItem>) =
+        sp.edit().putString(key, v.joinToString("\n") { "${it.id}|${it.name.replace('|', ' ').replace('\n', ' ')}|${it.image ?: ""}" }).apply()
+
+    /** In-app notification history, newest first: "millis|title|text". */
+    var notifLog: List<NotifEntry>
+        get() = (sp.getString("notif_log", "") ?: "").split('\n').mapNotNull { l ->
+            val p = l.split('|', limit = 3)
+            val t = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            NotifEntry(t, p.getOrNull(1) ?: "", p.getOrNull(2) ?: "")
+        }
+        set(v) = sp.edit().putString("notif_log", v.take(60).joinToString("\n") { "${it.at}|${it.title.replace('|', ' ').replace('\n', ' ')}|${it.text.replace('|', ' ').replace('\n', ' ')}" }).apply()
+
+    var notifSeen: Long
+        get() = sp.getLong("notif_seen", 0L)
+        set(v) = sp.edit().putLong("notif_seen", v).apply()
+
+    fun logNotification(title: String, text: String) {
+        notifLog = listOf(NotifEntry(System.currentTimeMillis(), title, text)) + notifLog
+    }
 }
+
+data class FavItem(val id: Int, val name: String, val image: String?)
+data class NotifEntry(val at: Long, val title: String, val text: String)

@@ -2,6 +2,7 @@ package com.scorely.app.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.scorely.app.data.ShotOutcome
@@ -23,9 +24,25 @@ private val Dark = darkColorScheme(
     onSecondaryContainer = Color(0xFFE6EAF2),
 )
 
+private val Light = lightColorScheme(
+    primary = Color(0xFF2563EB),
+    onPrimary = Color.White,
+    background = Color(0xFFF4F5F8),
+    onBackground = Color(0xFF14171C),
+    surface = Color(0xFAFFFFFF),
+    onSurface = Color(0xFF14171C),
+    surfaceVariant = Color(0xFFE6E9F0),
+    onSurfaceVariant = Color(0xFF5B6475),
+    secondaryContainer = Color(0xFFD9E2F7),
+    onSecondaryContainer = Color(0xFF14171C),
+)
+
+val AppBackgroundDark = Color(0xFF0B0D12)
+val AppBackgroundLight = Color(0xFFF4F5F8)
+
 @Composable
-fun ScorelyTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Dark, content = content)
+fun ScorelyTheme(dark: Boolean = true, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
 }
 
 fun outcomeColor(o: ShotOutcome) = when (o) {
