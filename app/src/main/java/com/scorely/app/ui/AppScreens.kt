@@ -75,14 +75,14 @@ fun OnboardingScreen(vm: AppViewModel) {
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> vm.setNotifications(granted) }
 
     fun finish() {
-        vm.setUserName(name)
+        vm.saveUserName(name)
         vm.finishOnboarding()
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LinearProgressIndicator(progress = { (step + 1f) / STEPS }, Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)))
-            TextButton(onClick = { vm.setUserName(name); vm.finishOnboarding() }) { Text("Skip") }
+            TextButton(onClick = { vm.saveUserName(name); vm.finishOnboarding() }) { Text("Skip") }
         }
         Text("Step ${step + 1} of $STEPS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
@@ -276,7 +276,7 @@ fun ProfileTab(vm: AppViewModel, onNotifications: () -> Unit, onSettings: () -> 
                     Text("${vm.followed.size} teams · ${vm.favPlayers.size} players · ${vm.favLeagues.size} leagues", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            TextButton(onClick = { if (editing) vm.setUserName(name); editing = !editing }) { Text(if (editing) "Save" else "Edit") }
+            TextButton(onClick = { if (editing) vm.saveUserName(name); editing = !editing }) { Text(if (editing) "Save" else "Edit") }
         }
 
         Panel {

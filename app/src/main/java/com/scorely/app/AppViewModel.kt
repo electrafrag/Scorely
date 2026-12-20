@@ -61,7 +61,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         NotificationScheduler.apply(getApplication<Application>(), on)
     }
     fun setDark(v: Boolean) { darkTheme = v; prefs.darkTheme = v }
-    fun setUserName(v: String) { prefs.userName = v; userName = prefs.userName }
+    fun saveUserName(v: String) { prefs.userName = v; userName = prefs.userName }
     fun toggleFavSport(s: Sport) {
         val n = if (s.name in favSports) favSports - s.name else favSports + s.name
         favSports = n; prefs.favSports = n
