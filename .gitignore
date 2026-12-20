@@ -12,3 +12,4 @@
 *.aab
 *.jks
 *.keystore
+app/default_api_key.txt

@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.scorely.app.notify.UpdateWorker.schedule(applicationContext)
         setContent {
             val d = androidx.compose.ui.platform.LocalDensity.current
             // Slightly more compact than the system size so more fits on screen.
@@ -128,7 +129,15 @@ private fun App(vm: AppViewModel) {
             player = { nav.navigate("player/$it") }, match = { nav.navigate("match/$it") },
         )
     }
-    androidx.compose.runtime.LaunchedEffect(vm.onboarded) { if (vm.onboarded) vm.checkUpdate(false) }
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    androidx.compose.runtime.LaunchedEffect(vm.onboarded) {
+        if (vm.onboarded) {
+            vm.checkUpdate(false)
+            if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled, com.scorely.app.ui.LocalReduceMotion provides reduce) {
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {

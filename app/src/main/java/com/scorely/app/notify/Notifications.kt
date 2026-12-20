@@ -96,3 +96,30 @@ class FollowedTeamsWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         return Result.success()
     }
 }
+
+/** Every ~6 hours: looks for a newer GitHub release and posts a notification once per new build. */
+class UpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result {
+        val prefs = Prefs(applicationContext)
+        return try {
+            val u = com.scorely.app.data.Updater.check(prefs.githubToken)
+            val sp = applicationContext.getSharedPreferences("updates", Context.MODE_PRIVATE)
+            if (u != null && sp.getInt("notified", 0) < u.build) {
+                Notifier.show(applicationContext, 9001, "Update available", "Scored build ${u.build} is ready. Open the app to install it.")
+                sp.edit().putInt("notified", u.build).apply()
+            }
+            Result.success()
+        } catch (e: Exception) {
+            Result.retry()
+        }
+    }
+
+    companion object {
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("update_check", ExistingPeriodicWorkPolicy.KEEP, req)
+        }
+    }
+}
