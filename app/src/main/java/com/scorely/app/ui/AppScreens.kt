@@ -353,6 +353,8 @@ fun ProfileTab(vm: AppViewModel, onNotifications: () -> Unit, onSettings: () -> 
             }
         }
 
+        UpdatePanel(vm)
+
         Panel {
             Row(Modifier.fillMaxWidth().clickable(onClick = onSettings), verticalAlignment = Alignment.CenterVertically) {
                 Text("API keys & data sources", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -405,5 +407,38 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+fun UpdateDialog(vm: AppViewModel, u: com.scorely.app.data.UpdateInfo) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { if (vm.updateProgress == null) vm.dismissUpdate() },
+        title = { Text("Update available") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Build ${u.build} is ready (you have ${com.scorely.app.BuildConfig.BUILD_NUMBER}).")
+                vm.updateProgress?.let { LinearProgressIndicator(progress = { it }, Modifier.fillMaxWidth()) }
+                vm.updateMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = { Button(onClick = { vm.installUpdate() }, enabled = vm.updateProgress == null) { Text("Download & install") } },
+        dismissButton = { TextButton(onClick = { vm.dismissUpdate() }, enabled = vm.updateProgress == null) { Text("Later") } },
+    )
+}
+
+@Composable
+private fun UpdatePanel(vm: AppViewModel) {
+    var token by remember { mutableStateOf(vm.githubToken) }
+    Panel {
+        SectionTitle("App updates")
+        Text("Installed build ${com.scorely.app.BuildConfig.BUILD_NUMBER}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+        Button(onClick = { vm.checkUpdate(true) }, enabled = !vm.checkingUpdate) { Text(if (vm.checkingUpdate) "Checking…" else "Check for updates") }
+        vm.updateMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        OutlinedTextField(
+            token, { token = it; vm.saveGithubToken(it) }, Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("GitHub token (private repo only)") },
+            supportingText = { Text("Not needed if the repository is public.") },
+        )
     }
 }

@@ -80,6 +80,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         api = com.scorely.app.data.ApiSports(getApplication<Application>(), prefs.apiKey)
         leagues = repo.leagues(sport)
     }
+    var update by mutableStateOf<com.scorely.app.data.UpdateInfo?>(null); private set
+    var updateMessage by mutableStateOf<String?>(null); private set
+    var updateProgress by mutableStateOf<Float?>(null); private set
+    var checkingUpdate by mutableStateOf(false); private set
+    private var checkedOnce = false
+
+    fun checkUpdate(manual: Boolean) {
+        if (!manual && checkedOnce) return
+        checkedOnce = true
+        viewModelScope.launch {
+            checkingUpdate = true
+            try {
+                val u = com.scorely.app.data.Updater.check(prefs.githubToken)
+                update = u
+                if (manual) updateMessage = if (u == null) "You're on the latest build (${com.scorely.app.BuildConfig.BUILD_NUMBER})." else null
+            } catch (e: Exception) {
+                if (manual) updateMessage = e.message ?: "Couldn't check for updates."
+            }
+            checkingUpdate = false
+        }
+    }
+
+    fun dismissUpdate() { update = null }
+    fun saveGithubToken(t: String) { prefs.githubToken = t }
+    val githubToken get() = prefs.githubToken
+
+    fun installUpdate() {
+        val u = update ?: return
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            updateProgress = 0f
+            updateMessage = null
+            try {
+                val f = com.scorely.app.data.Updater.download(ctx, u, prefs.githubToken) { updateProgress = it }
+                updateProgress = null
+                if (!com.scorely.app.data.Updater.install(ctx, f)) {
+                    updateMessage = "Allow Scorely to install apps in the screen that just opened, then tap Update again."
+                }
+            } catch (e: Exception) {
+                updateProgress = null
+                updateMessage = e.message ?: "Download failed."
+            }
+        }
+    }
+
     fun finishOnboarding() { prefs.onboarded = true; onboarded = true }
 
     var detail by mutableStateOf<MatchDetail?>(null); private set

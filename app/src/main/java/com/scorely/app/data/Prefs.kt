@@ -52,6 +52,11 @@ class Prefs(context: Context) {
         get() = (sp.getString("search_history", "") ?: "").split('\n').filter { it.isNotBlank() }
         set(v) = sp.edit().putString("search_history", v.take(8).joinToString("\n")).apply()
 
+    /** Optional GitHub token (read access to this repo's contents) so a private repo's releases can be checked. */
+    var githubToken: String
+        get() = sp.getString("github_token", "") ?: ""
+        set(v) = sp.edit().putString("github_token", v.trim()).apply()
+
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()

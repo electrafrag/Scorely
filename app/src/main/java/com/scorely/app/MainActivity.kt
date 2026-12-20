@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import com.scorely.app.ui.TabChips
+import com.scorely.app.ui.UpdateDialog
 import com.scorely.app.ui.ProfileTab
 import com.scorely.app.ui.ProfileScaffold
 import com.scorely.app.ui.OnboardingScreen
@@ -102,6 +103,7 @@ private fun App(vm: AppViewModel) {
             player = { nav.navigate("player/$it") }, match = { nav.navigate("match/$it") },
         )
     }
+    androidx.compose.runtime.LaunchedEffect(vm.onboarded) { if (vm.onboarded) vm.checkUpdate(false) }
     CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {
@@ -109,6 +111,7 @@ private fun App(vm: AppViewModel) {
             AnimatedBackdrop(vm.backdropColors, vm.darkTheme)
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight))))
         }
+        vm.update?.let { u -> UpdateDialog(vm, u) }
         if (!vm.onboarded) {
             OnboardingScreen(vm)
         } else NavHost(nav, startDestination = "home") {

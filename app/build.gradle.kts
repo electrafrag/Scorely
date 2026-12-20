@@ -12,8 +12,10 @@ android {
         applicationId = "com.scorely.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.7.0"
+        val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+        versionCode = buildNumber
+        versionName = "0.7.$buildNumber"
+        buildConfigField("int", "BUILD_NUMBER", "$buildNumber")
     }
 
     // One fixed debug key so every CI build is signed the same and installs as an update.
@@ -24,6 +26,9 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     buildTypes {
         release {
