@@ -1,5 +1,6 @@
 package com.scorely.app.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Size
@@ -91,7 +92,7 @@ fun MatchScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
     Scaffold(containerColor = Color.Transparent) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
             if (d == null) {
-                TextButton(onClick = onBack) { Text("← Back") }
+                TextButton(onClick = onBack) { Glyph(GlyphKind.BACK, MaterialTheme.colorScheme.onBackground); Spacer(Modifier.width(6.dp)); Text("Back") }
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
             } else {
                 MatchHeader(d.match, vm.followed, { vm.toggleFollow(it) }, onBack)
@@ -141,7 +142,7 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("←", color = MaterialTheme.colorScheme.onBackground, fontSize = 22.sp) }
+            TextButton(onClick = onBack) { Glyph(GlyphKind.BACK, MaterialTheme.colorScheme.onBackground, 24.dp) }
             LeagueLogo(m.leagueLogo, 20.dp)
             Spacer(Modifier.width(8.dp))
             Text(
@@ -154,11 +155,16 @@ private fun MatchHeader(m: Match, followed: Map<Int, Team>, onFollow: (Team) -> 
             TeamBlock(m.home, followed.containsKey(m.home.id), { onFollow(m.home) }, Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val live = m.status == MatchStatus.LIVE || m.status == MatchStatus.HALFTIME
-                Text(
+                androidx.compose.animation.AnimatedContent(
                     "${m.homeScore ?: "-"} : ${m.awayScore ?: "-"}",
-                    style = MaterialTheme.typography.displaySmall,
-                    fontWeight = FontWeight.Bold,
-                )
+                    transitionSpec = {
+                        (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(stiffness = 300f)) { -it } + androidx.compose.animation.fadeIn()) togetherWith
+                            (androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut())
+                    },
+                    label = "score",
+                ) { score ->
+                    Text(score, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                }
                 Spacer(Modifier.height(6.dp))
                 Row(
                     Modifier
@@ -191,7 +197,7 @@ private fun TeamBlock(team: Team, isFollowed: Boolean, onFollow: () -> Unit, mod
         Spacer(Modifier.height(8.dp))
         Text(team.name, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         TextButton(onClick = onFollow) {
-            Text(if (isFollowed) "★ Following" else "☆ Follow", style = MaterialTheme.typography.labelMedium)
+            Glyph(GlyphKind.STAR, MaterialTheme.colorScheme.primary, 16.dp, filled = isFollowed); Spacer(Modifier.width(6.dp)); Text(if (isFollowed) "Following" else "Follow", style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -216,12 +222,16 @@ private fun LiveTab(d: MatchDetail) {
     }
 }
 
-private fun eventIcon(t: EventType) = when (t) {
-    EventType.GOAL, EventType.PENALTY_GOAL -> "⚽"
-    EventType.OWN_GOAL -> "⚽ (OG)"
-    EventType.YELLOW -> "🟨"
-    EventType.RED -> "🟥"
-    EventType.SUB -> "🔁"
+@Composable
+private fun EventGlyph(t: EventType) {
+    val dim = MaterialTheme.colorScheme.onSurface
+    when (t) {
+        EventType.GOAL, EventType.PENALTY_GOAL -> Glyph(GlyphKind.BALL, dim, 18.dp)
+        EventType.OWN_GOAL -> Glyph(GlyphKind.BALL, Color(0xFFEF4444), 18.dp)
+        EventType.YELLOW -> Glyph(GlyphKind.CARD, Color(0xFFFACC15), 18.dp)
+        EventType.RED -> Glyph(GlyphKind.CARD, Color(0xFFEF4444), 18.dp)
+        EventType.SUB -> Glyph(GlyphKind.SWAP, Color(0xFF22C55E), 18.dp)
+    }
 }
 
 @Composable
@@ -233,16 +243,21 @@ private fun EventRow(d: MatchDetail, e: MatchEvent, onGoal: ((Shot, String) -> U
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(enabled = tappable) { if (shot != null) onGoal?.invoke(shot, team) }
+            .pressClickable(enabled = tappable) { if (shot != null) onGoal?.invoke(shot, team) }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (home) Text("${e.minute}'", Modifier.width(40.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            "${eventIcon(e.type)} ${e.player}" + if (tappable) "  📍" else "",
+        Row(
             Modifier.weight(1f),
-            textAlign = if (home) TextAlign.Start else TextAlign.End,
-        )
+            horizontalArrangement = if (home) Arrangement.Start else Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EventGlyph(e.type)
+            Spacer(Modifier.width(8.dp))
+            Text(e.player + if (e.type == EventType.OWN_GOAL) " (OG)" else "", maxLines = 1)
+            if (tappable) { Spacer(Modifier.width(8.dp)); Glyph(GlyphKind.PIN, MaterialTheme.colorScheme.primary, 16.dp) }
+        }
         if (!home) Text("${e.minute}'", Modifier.width(40.dp), textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -258,7 +273,7 @@ private fun EventsTab(d: MatchDetail, onGoal: (Shot, String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
         if (d.hasShotData) {
             item {
-                PitchHint("Tap a goal marked 📍 to see where it was shot from and where it went in.")
+                PitchHint("Tap a goal marked with a pin to see where it was shot from and where it went in.")
             }
         }
         items(d.events.reversed()) { EventRow(d, it, onGoal) }
@@ -362,7 +377,7 @@ private fun TeamHeader(team: Team, formation: String?): @Composable () -> Unit =
 @Composable
 private fun BothTeamsPitch(d: MatchDetail) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF16191F)),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF16191F)),
     ) {
         Box(Modifier.padding(14.dp)) { TeamHeader(d.match.away, d.awayLineup?.formation)() }
         val line = Color.White.copy(alpha = 0.22f)
@@ -445,8 +460,8 @@ private fun PlayerDot(p: LineupPlayer, rating: Double?) {
 private fun OddBox(label: String, value: Double, modifier: Modifier) {
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(16.dp))
+            .glassBg()
             .padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -507,8 +522,8 @@ private fun ScoreTab(d: MatchDetail) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surface)
+                    .clip(RoundedCornerShape(20.dp))
+                    .glassBg()
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -557,8 +572,8 @@ private fun BookmakerTable(d: MatchDetail) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(20.dp))
+            .glassBg()
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -652,7 +667,7 @@ private fun H2HTab(d: MatchDetail) {
 private fun MarketsPanel(d: MatchDetail) {
     d.markets.forEach { m ->
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(m.name, fontWeight = FontWeight.Bold)

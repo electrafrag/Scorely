@@ -179,7 +179,7 @@ fun ShotMapTab(d: MatchDetail) {
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(68f / 52.5f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(16.dp))
                 .pointerInput(shots) {
                     detectTapGestures { tap ->
                         val w = size.width.toFloat()

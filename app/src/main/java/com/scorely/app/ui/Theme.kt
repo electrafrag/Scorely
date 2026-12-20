@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import com.scorely.app.data.ShotOutcome
 
 val HomeColor = Color(0xFF3B82F6)
@@ -42,7 +43,7 @@ val AppBackgroundLight = Color(0xFFF4F5F8)
 
 @Composable
 fun ScorelyTheme(dark: Boolean = true, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = ScoredTypography, content = content)
 }
 
 fun outcomeColor(o: ShotOutcome) = when (o) {
@@ -60,3 +61,13 @@ fun outcomeLabel(o: ShotOutcome) = when (o) {
     ShotOutcome.MISSED -> "Off target"
     ShotOutcome.BLOCKED -> "Blocked"
 }
+
+private val base = androidx.compose.material3.Typography()
+val ScoredTypography = base.copy(
+    headlineMedium = base.headlineMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.5).sp),
+    headlineSmall = base.headlineSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp),
+    titleLarge = base.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = (-0.3).sp),
+    titleMedium = base.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, letterSpacing = (-0.1).sp),
+    titleSmall = base.titleSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+    labelSmall = base.labelSmall.copy(letterSpacing = 0.2.sp),
+)

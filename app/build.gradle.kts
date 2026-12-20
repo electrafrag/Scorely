@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.scorely.app"
+        applicationId = "com.scored.app"
         minSdk = 26
         targetSdk = 35
         val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1

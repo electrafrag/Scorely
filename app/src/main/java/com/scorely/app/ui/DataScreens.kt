@@ -136,7 +136,7 @@ private fun LeagueTable(vm: AppViewModel, id: Int, season: Int?) {
 @Composable
 private fun TableLine(r: TableRow) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 4.dp, vertical = 9.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).glassBg().padding(horizontal = 4.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(4.dp).height(22.dp).background(zoneColor(r.description) ?: Color.Transparent))
@@ -181,7 +181,7 @@ private fun LeagueRanking(vm: AppViewModel, id: Int, season: Int?, assists: Bool
                 items(f.data.size) { i ->
                     val p = f.data[i]
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text("${i + 1}", Modifier.width(26.dp), fontWeight = FontWeight.Bold)
@@ -226,7 +226,7 @@ fun TeamScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
                         Text(info?.country.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     val following = vm.followed.containsKey(id)
-                    TextButton(onClick = { vm.toggleFollow(team) }) { Text(if (following) "★ Following" else "☆ Follow") }
+                    TextButton(onClick = { vm.toggleFollow(team) }) { Glyph(GlyphKind.STAR, MaterialTheme.colorScheme.primary, 16.dp, filled = following); Spacer(Modifier.width(6.dp)); Text(if (following) "Following" else "Follow") }
                 }
                 TabChips(listOf("Overview", "Squad", "Fixtures"), tab) { tab = it }
                 Box(Modifier.weight(1f)) {
@@ -244,7 +244,7 @@ fun TeamScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
 @Composable
 private fun TeamOverview(vm: AppViewModel, id: Int, info: com.scorely.app.data.TeamInfo?) {
     ScrollBody {
-        Panel {
+        Panel(Modifier.staggerIn(0)) {
             SectionTitle("Club")
             InfoRow("Founded", info?.founded?.toString())
             InfoRow("Stadium", info?.venue?.name)
@@ -277,7 +277,7 @@ private fun TeamOverview(vm: AppViewModel, id: Int, info: com.scorely.app.data.T
                 }
                 val gf = done.sumOf { m -> if (m.home.id == id) m.homeScore ?: 0 else m.awayScore ?: 0 }
                 val ga = done.sumOf { m -> if (m.home.id == id) m.awayScore ?: 0 else m.homeScore ?: 0 }
-                Panel {
+                Panel(Modifier.staggerIn(1)) {
                     SectionTitle("Form (last 5)")
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         results.take(5).reversed().forEach { FormDot(if (it > 0) 'W' else if (it < 0) 'L' else 'D') }
@@ -306,7 +306,7 @@ private fun TeamSquad(vm: AppViewModel, id: Int) {
                         item { Text(if (pos.isBlank()) "Other" else pos + "s", Modifier.padding(top = 8.dp), fontWeight = FontWeight.Bold) }
                         items(group) { p ->
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg()
                                     .link { it.player(p.id) }.padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -393,7 +393,7 @@ fun PlayerScreen(vm: AppViewModel, id: Int, onBack: () -> Unit) {
 @Composable
 private fun PlayerOverview(p: com.scorely.app.data.PlayerProfile, pf: com.scorely.app.data.Fetched<*>) {
     ScrollBody {
-        Panel {
+        Panel(Modifier.staggerIn(0)) {
             SectionTitle("Personal info")
             InfoRow("Full name", listOfNotNull(p.firstName, p.lastName).joinToString(" "))
             InfoRow("Age", p.age?.toString())
@@ -407,7 +407,7 @@ private fun PlayerOverview(p: com.scorely.app.data.PlayerProfile, pf: com.scorel
         if (played.isEmpty()) {
             EmptyNote("No appearances recorded this season.")
         } else {
-            Panel {
+            Panel(Modifier.staggerIn(1)) {
                 SectionTitle("Goals & assists by competition")
                 val max = played.maxOf { maxOf(it.goals ?: 0, it.assists ?: 0, 1) }
                 played.forEach { s ->
@@ -430,8 +430,14 @@ private fun PlayerOverview(p: com.scorely.app.data.PlayerProfile, pf: com.scorel
 private fun Bar(label: String, v: Int, max: Int, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.labelSmall)
-        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.1f))) {
-            Box(Modifier.fillMaxWidth(v.toFloat() / max).height(10.dp).clip(RoundedCornerShape(5.dp)).background(color))
+        var go by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { go = true }
+        val frac by androidx.compose.animation.core.animateFloatAsState(
+            if (go) (v.toFloat() / max).coerceIn(0f, 1f) else 0f,
+            androidx.compose.animation.core.tween(800, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "bar",
+        )
+        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))) {
+            Box(Modifier.fillMaxWidth(frac).height(10.dp).clip(RoundedCornerShape(5.dp)).background(color))
         }
         Text("$v", Modifier.width(30.dp).padding(start = 6.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
     }
@@ -467,7 +473,7 @@ private fun PlayerTransfers(vm: AppViewModel, id: Int) {
                     Text(t.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         t.from?.let { TeamLogo(it, 22.dp); Spacer(Modifier.width(6.dp)); Text(it.name, Modifier.link { n -> n.team(it.id) }) }
-                        Text("  →  ")
+                        Spacer(Modifier.width(6.dp)); Glyph(GlyphKind.ARROW, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp); Spacer(Modifier.width(6.dp))
                         t.to?.let { TeamLogo(it, 22.dp); Spacer(Modifier.width(6.dp)); Text(it.name, Modifier.link { n -> n.team(it.id) }) }
                     }
                     Text(t.type ?: "Fee not disclosed", fontWeight = FontWeight.SemiBold)
@@ -523,7 +529,7 @@ fun SearchScreen(vm: AppViewModel) {
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             shape = RoundedCornerShape(50),
-            trailingIcon = if (query.isNotEmpty()) ({ Text("✕", Modifier.clickable { query = "" }.padding(12.dp)) }) else null,
+            trailingIcon = if (query.isNotEmpty()) ({ Box(Modifier.pressClickable { query = "" }.padding(12.dp)) { Glyph(GlyphKind.CLOSE, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp) } }) else null,
         )
         if (submitted.isEmpty()) {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -535,7 +541,7 @@ fun SearchScreen(vm: AppViewModel) {
                         TextButton({ history = emptyList(); vm.prefs.searchHistory = emptyList() }) { Text("Clear") }
                     }
                     history.forEach { h ->
-                        Text(h, Modifier.fillMaxWidth().clickable { query = h }.padding(vertical = 8.dp))
+                        Text(h, Modifier.fillMaxWidth().pressClickable { query = h }.padding(vertical = 8.dp))
                     }
                 }
                 SectionTitle("Top leagues")
@@ -580,7 +586,7 @@ fun SearchScreen(vm: AppViewModel) {
 @Composable
 private fun HitRow(onClick: () -> Unit, title: String, sub: String?, icon: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).clickable(onClick = onClick).padding(10.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().pressClickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
@@ -608,8 +614,8 @@ fun TopLeagues() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ApiFootballProvider.LEAGUES.forEach { l ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface)
-                    .clickable { nav?.league?.invoke(l.id) }.padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg()
+                    .pressClickable { nav?.league?.invoke(l.id) }.padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 LeagueLogo("https://media.api-sports.io/football/leagues/${l.id}.png", 28.dp)

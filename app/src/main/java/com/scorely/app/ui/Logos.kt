@@ -62,7 +62,7 @@ fun LeagueLogo(url: String?, size: Dp = 22.dp) {
         Box(
             Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
             contentAlignment = Alignment.Center,
-        ) { Text("🏆", fontSize = (size.value * 0.55f).sp) }
+        ) { Glyph(GlyphKind.TROPHY, MaterialTheme.colorScheme.onSecondaryContainer, size * 0.62f) }
     }
     if (url == null) {
         fallback()

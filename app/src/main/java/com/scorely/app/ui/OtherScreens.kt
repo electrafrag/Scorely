@@ -126,7 +126,7 @@ fun FollowingScreen(vm: AppViewModel) {
         Text("Following", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         if (vm.followed.isEmpty()) {
             Text(
-                "Open a match and tap ☆ Follow under a team. Followed teams get goal notifications " +
+                "Open a match and tap Follow under a team. Followed teams get goal notifications " +
                     "(enable them in Settings) and show up under the Following filter on Scores.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),

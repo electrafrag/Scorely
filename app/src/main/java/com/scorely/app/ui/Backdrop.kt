@@ -134,11 +134,11 @@ fun SportChips(selected: Sport, onSelect: (Sport) -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(fg.copy(alpha = if (sel) 0.2f else 0.08f))
-                    .clickable { onSelect(s) }
+                    .pressClickable { onSelect(s) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(s.icon)
+                SportGlyph(s, fg, 18.dp)
                 Spacer(Modifier.width(6.dp))
                 Text(
                     s.label,
@@ -184,8 +184,8 @@ private fun PaletteRow(name: String, colors: List<Color>, selected: Boolean, onC
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(16.dp))
+            .pressClickable(onClick = onClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -195,6 +195,6 @@ private fun PaletteRow(name: String, colors: List<Color>, selected: Boolean, onC
         }
         Spacer(Modifier.width(8.dp))
         Text(name, Modifier.weight(1f), fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-        if (selected) Text("✓", fontWeight = FontWeight.Bold)
+        if (selected) Glyph(GlyphKind.CHECK, MaterialTheme.colorScheme.primary, 20.dp)
     }
 }

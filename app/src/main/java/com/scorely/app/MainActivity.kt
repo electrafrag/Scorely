@@ -5,6 +5,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -64,6 +78,7 @@ import androidx.navigation.navArgument
 import com.scorely.app.data.Match
 import com.scorely.app.data.MatchStatus
 import com.scorely.app.ui.AnimatedBackdrop
+import com.scorely.app.ui.pressClickable
 import com.scorely.app.ui.LeagueScreen
 import com.scorely.app.ui.LocalLinksOn
 import com.scorely.app.ui.LocalNav
@@ -97,6 +112,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: AppViewModel) {
     val nav = rememberNavController()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val reduce = remember {
+        android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
     val links = remember(nav) {
         Nav(
             league = { nav.navigate("league/$it") }, team = { nav.navigate("team/$it") },
@@ -104,7 +123,7 @@ private fun App(vm: AppViewModel) {
         )
     }
     androidx.compose.runtime.LaunchedEffect(vm.onboarded) { if (vm.onboarded) vm.checkUpdate(false) }
-    CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled) {
+    CompositionLocalProvider(LocalNav provides links, LocalLinksOn provides vm.profilesEnabled, com.scorely.app.ui.LocalReduceMotion provides reduce) {
     androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = if (vm.darkTheme) AppBackgroundDark else AppBackgroundLight, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(380.dp)) {
@@ -114,7 +133,13 @@ private fun App(vm: AppViewModel) {
         vm.update?.let { u -> UpdateDialog(vm, u) }
         if (!vm.onboarded) {
             OnboardingScreen(vm)
-        } else NavHost(nav, startDestination = "home") {
+        } else NavHost(
+            nav, startDestination = "home",
+            enterTransition = { if (reduce) EnterTransition.None else fadeIn(tween(260)) + scaleIn(spring(dampingRatio = 0.9f, stiffness = 380f), initialScale = 0.93f) },
+            exitTransition = { if (reduce) ExitTransition.None else fadeOut(tween(160)) + scaleOut(tween(220), targetScale = 0.985f) },
+            popEnterTransition = { if (reduce) EnterTransition.None else fadeIn(tween(240)) + scaleIn(tween(260), initialScale = 0.985f) },
+            popExitTransition = { if (reduce) ExitTransition.None else fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.94f) },
+        ) {
             composable("home") { HomeScreen(vm, { nav.navigate("match/${it.id}") }, { nav.navigate("notifications") }, { nav.navigate("settings") }) }
             composable("notifications") { NotificationsScreen(vm) { nav.popBackStack() } }
             composable("settings") { ProfileScaffold("API keys & data sources", { nav.popBackStack() }) { SettingsScreen(vm) } }
@@ -157,18 +182,24 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit, onNotific
             if (tab == 1 || tab == 3) SportChips(vm.sport) { vm.selectSport(it) }
             if (tab == 1) TabChips(listOf("Matches", "Tables"), scoresMode) { scoresMode = it }
             Box(Modifier.weight(1f)) {
-                when (tab) {
-                    0 -> HomeFeed(vm, onOpenMatch)
-                    1 -> if (scoresMode == 0) {
-                        if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
-                    } else {
-                        if (racing) RacingStandings(vm)
-                        else if (vm.sport == com.scorely.app.data.Sport.FOOTBALL && vm.api.hasKey) com.scorely.app.ui.FootballLeaguesTab()
-                        else StandingsScreen(vm)
+                AnimatedContent(
+                    tab,
+                    transitionSpec = { fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.985f) togetherWith fadeOut(tween(120)) },
+                    label = "tabs",
+                ) { t ->
+                    when (t) {
+                        0 -> HomeFeed(vm, onOpenMatch)
+                        1 -> if (scoresMode == 0) {
+                            if (racing) RacingOverview(vm) else ScoresScreen(vm, onOpenMatch)
+                        } else {
+                            if (racing) RacingStandings(vm)
+                            else if (vm.sport == com.scorely.app.data.Sport.FOOTBALL && vm.api.hasKey) com.scorely.app.ui.FootballLeaguesTab()
+                            else StandingsScreen(vm)
+                        }
+                        2 -> SearchScreen(vm)
+                        3 -> NewsScreen(vm)
+                        else -> ProfileTab(vm, onNotifications, onSettings) { showPalette = true }
                     }
-                    2 -> SearchScreen(vm)
-                    3 -> NewsScreen(vm)
-                    else -> ProfileTab(vm, onNotifications, onSettings) { showPalette = true }
                 }
             }
         }
@@ -178,37 +209,64 @@ private fun HomeScreen(vm: AppViewModel, onOpenMatch: (Match) -> Unit, onNotific
     }
 }
 
-/** Floating pill bar with a highlighted selected tab. */
+/** Floating glass pill with a spring-animated selection indicator. */
 @Composable
 private fun FloatingBar(selected: Int, onSelect: (Int) -> Unit) {
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        Row(
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        val itemW = (maxWidth - 12.dp) / 5
+        val x by androidx.compose.animation.core.animateDpAsState(
+            itemW * selected + 6.dp,
+            spring(dampingRatio = 0.78f, stiffness = 420f), label = "indicator",
+        )
+        Box(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(36.dp))
-                .background(Color(0xFF16181D).copy(alpha = 0.94f))
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .background(Brush.verticalGradient(listOf(Color(0xFF2A2D35).copy(alpha = 0.86f), Color(0xFF14161B).copy(alpha = 0.9f))))
+                .drawBehind {
+                    drawLine(
+                        Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.4f), Color.Transparent)),
+                        Offset(size.width * 0.08f, 1.dp.toPx()), Offset(size.width * 0.92f, 1.dp.toPx()), 1.6.dp.toPx(),
+                    )
+                }
+                .padding(vertical = 6.dp),
         ) {
-            repeat(5) { i ->
-                val sel = i == selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(if (sel) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                        .clickable { onSelect(i) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    val tint = if (sel) Color.White else Color.White.copy(alpha = 0.7f)
-                    when (i) {
-                        0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Home", tint = tint)
-                        1 -> BarsIcon(sel, tint)
-                        2 -> SearchIcon(tint)
-                        3 -> NewsIcon(sel, tint)
-                        else -> PersonIcon(sel, tint)
+            Box(
+                Modifier
+                    .offset(x = x - 6.dp)
+                    .padding(start = 6.dp)
+                    .width(itemW)
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.10f)))),
+            )
+            Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(5) { i ->
+                    val sel = i == selected
+                    val sc by androidx.compose.animation.core.animateFloatAsState(if (sel) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "icon")
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .pressClickable {
+                                if (i != selected) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                onSelect(i)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val tint = if (sel) Color.White else Color.White.copy(alpha = 0.66f)
+                        Box(Modifier.graphicsLayer { scaleX = sc; scaleY = sc }) {
+                            when (i) {
+                                0 -> Icon(if (sel) Icons.Filled.Home else Icons.Outlined.Home, "Home", tint = tint)
+                                1 -> BarsIcon(sel, tint)
+                                2 -> SearchIcon(tint)
+                                3 -> NewsIcon(sel, tint)
+                                else -> PersonIcon(sel, tint)
+                            }
+                        }
                     }
                 }
             }

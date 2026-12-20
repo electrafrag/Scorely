@@ -107,7 +107,7 @@ fun LivePitch(match: Match, state: PitchState) {
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(105f / 68f)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(RoundedCornerShape(16.dp)),
         ) {
             drawFullPitch()
             val px = bx * size.width

@@ -71,9 +71,9 @@ private fun NewsCard(n: NewsItem, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(24.dp))
+            .glassBg()
+            .pressClickable(onClick = onClick),
     ) {
         if (n.imageUrl != null) {
             AsyncImage(

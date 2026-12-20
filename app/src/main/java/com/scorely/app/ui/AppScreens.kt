@@ -89,7 +89,7 @@ fun OnboardingScreen(vm: AppViewModel) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (step) {
                 0 -> {
-                    Text("Welcome to Scorely", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("Welcome to Scored", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Text("Live scores, lineups, odds and stats. Let's personalise it in a few taps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("What should we call you?") }, singleLine = true)
                     OutlinedTextField(
@@ -101,7 +101,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                 1 -> {
                     Text("Which sports do you follow?", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Sport.entries.forEach { s ->
-                        ChoiceRow("${s.icon}  ${s.label}", s.name in vm.favSports) { vm.toggleFavSport(s) }
+                        ChoiceRow(s.label, s.name in vm.favSports, { SportGlyph(s, MaterialTheme.colorScheme.onSurface, 24.dp) }) { vm.toggleFavSport(s) }
                     }
                 }
                 2 -> {
@@ -147,14 +147,14 @@ fun OnboardingScreen(vm: AppViewModel) {
 @Composable
 private fun ChoiceRow(label: String, selected: Boolean, icon: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else MaterialTheme.colorScheme.surface)
-            .clickable(onClick = onClick).padding(14.dp),
+            .pressClickable(onClick = onClick).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let { it(); Spacer(Modifier.width(12.dp)) }
         Text(label, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-        if (selected) Text("✓", fontWeight = FontWeight.Bold)
+        if (selected) Glyph(GlyphKind.CHECK, MaterialTheme.colorScheme.primary, 20.dp)
     }
 }
 
@@ -236,7 +236,7 @@ fun HomeFeed(vm: AppViewModel, onOpenMatch: (Match) -> Unit) {
             SectionTitle("Your players")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 vm.favPlayers.forEach { p ->
-                    Column(Modifier.width(72.dp).clickable { nav?.player?.invoke(p.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(72.dp).pressClickable { nav?.player?.invoke(p.id) }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Avatar(p.image, p.name, 56.dp)
                         Text(p.name.substringAfterLast(' '), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
@@ -272,46 +272,50 @@ fun ProfileTab(vm: AppViewModel, onNotifications: () -> Unit, onSettings: () -> 
                 if (editing) {
                     OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Your name") })
                 } else {
-                    Text(vm.userName.ifBlank { "Scorely fan" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(vm.userName.ifBlank { "Scored fan" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("${vm.followed.size} teams · ${vm.favPlayers.size} players · ${vm.favLeagues.size} leagues", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
                 }
             }
             TextButton(onClick = { if (editing) vm.saveUserName(name); editing = !editing }) { Text(if (editing) "Save" else "Edit") }
         }
 
-        Panel {
+        Panel(Modifier.staggerIn(0)) {
             SectionTitle("Appearance")
             TabChips(listOf("Dark", "Light"), if (vm.darkTheme) 0 else 1) { vm.setDark(it == 0) }
-            TextButton(onClick = onPalette) { Text("🎨  Background colour") }
+            TextButton(onClick = onPalette) { Glyph(GlyphKind.DROP, MaterialTheme.colorScheme.primary, 18.dp); Spacer(Modifier.width(8.dp)); Text("Background colour") }
         }
 
-        Panel {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onNotifications), verticalAlignment = Alignment.CenterVertically) {
+        Panel(Modifier.staggerIn(1)) {
+            Row(Modifier.fillMaxWidth().pressClickable(onClick = onNotifications), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Notifications", fontWeight = FontWeight.SemiBold)
                     Text(if (vm.notificationsOn) "Goal alerts on" else "Alerts off", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (vm.unread > 0) Text("${vm.unread} new", color = LiveRed, fontWeight = FontWeight.Bold)
-                Text("  ›", fontSize = 20.sp)
+                Spacer(Modifier.width(6.dp)); Glyph(GlyphKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
             }
         }
 
-        Panel {
+        Panel(Modifier.staggerIn(2)) {
             SectionTitle("Favourite sports")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Sport.entries.forEach { s ->
                     val sel = s.name in vm.favSports
-                    Text(
-                        "${s.icon} ${s.label}",
+                    Row(
                         Modifier.clip(RoundedCornerShape(50))
                             .background(if (sel) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { vm.toggleFavSport(s) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
+                            .pressClickable { vm.toggleFavSport(s) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SportGlyph(s, MaterialTheme.colorScheme.onSurface, 18.dp)
+                        Spacer(Modifier.width(6.dp))
+                        Text(s.label)
+                    }
                 }
             }
         }
 
-        Panel {
+        Panel(Modifier.staggerIn(3)) {
             SectionTitle("Followed teams")
             if (vm.followed.isEmpty()) Text("Follow teams from a match or a team page, or via Search.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             vm.followed.values.forEach { t ->
@@ -324,28 +328,28 @@ fun ProfileTab(vm: AppViewModel, onNotifications: () -> Unit, onSettings: () -> 
             }
         }
 
-        Panel {
+        Panel(Modifier.staggerIn(4)) {
             SectionTitle("Favourite leagues")
             if (vm.favLeagues.isEmpty()) Text("Pick leagues from the list below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             ApiFootballProvider.LEAGUES.forEach { l ->
                 val item = FavItem(l.id, l.name, "https://media.api-sports.io/football/leagues/${l.id}.png")
                 val sel = vm.favLeagues.any { it.id == l.id }
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { vm.toggleFavLeague(item) }.padding(vertical = 6.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressClickable { vm.toggleFavLeague(item) }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LeagueLogo(item.image, 24.dp); Spacer(Modifier.width(10.dp))
-                    Text(l.name, Modifier.weight(1f)); Text(if (sel) "★" else "☆", fontSize = 20.sp)
+                    Text(l.name, Modifier.weight(1f)); Glyph(GlyphKind.STAR, MaterialTheme.colorScheme.primary, 22.dp, filled = sel)
                 }
             }
         }
 
-        Panel {
+        Panel(Modifier.staggerIn(5)) {
             SectionTitle("Favourite players")
             if (vm.favPlayers.isEmpty()) Text("Search for a player and open their page, or add them during setup.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             vm.favPlayers.forEach { p ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f).clickable { nav?.player?.invoke(p.id) }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f).pressClickable { nav?.player?.invoke(p.id) }, verticalAlignment = Alignment.CenterVertically) {
                         Avatar(p.image, p.name, 32.dp); Spacer(Modifier.width(10.dp)); Text(p.name, fontWeight = FontWeight.Medium)
                     }
                     TextButton({ vm.toggleFavPlayer(p) }) { Text("Remove") }
@@ -355,10 +359,10 @@ fun ProfileTab(vm: AppViewModel, onNotifications: () -> Unit, onSettings: () -> 
 
         UpdatePanel(vm)
 
-        Panel {
-            Row(Modifier.fillMaxWidth().clickable(onClick = onSettings), verticalAlignment = Alignment.CenterVertically) {
+        Panel(Modifier.staggerIn(6)) {
+            Row(Modifier.fillMaxWidth().pressClickable(onClick = onSettings), verticalAlignment = Alignment.CenterVertically) {
                 Text("API keys & data sources", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text("›", fontSize = 20.sp)
+                Glyph(GlyphKind.CHEVRON, MaterialTheme.colorScheme.onSurfaceVariant, 18.dp)
             }
         }
         Spacer(Modifier.height(96.dp))
@@ -398,7 +402,7 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val fmt = DateTimeFormatter.ofPattern("d MMM HH:mm")
                     vm.notifLog.forEach { n ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassBg().padding(12.dp)) {
                             Text(n.title, fontWeight = FontWeight.Bold)
                             Text(n.text)
                             Text(Instant.ofEpochMilli(n.at).atZone(ZoneId.systemDefault()).format(fmt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

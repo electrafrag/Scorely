@@ -68,7 +68,7 @@ val LocalLinksOn = staticCompositionLocalOf { false }
 fun Modifier.link(action: (Nav) -> Unit): Modifier {
     val nav = LocalNav.current
     val on = LocalLinksOn.current
-    return if (nav != null && on) this.clickable { action(nav) } else this
+    return if (nav != null && on) this.pressClickable { action(nav) } else this
 }
 
 sealed interface LoadState<out T> {
@@ -101,10 +101,12 @@ fun <T> Loaded(key: Any?, load: suspend () -> Fetched<T>, content: @Composable (
             friendly(e)
         }
     }
-    when (val s = state) {
-        is LoadState.Loading -> SkeletonList()
-        is LoadState.Ok -> content(s.f)
-        is LoadState.Err -> ErrorBox(s.msg, s.needsKey) { attempt++ }
+    androidx.compose.animation.Crossfade(state, animationSpec = tween(260), label = "loaded") { s ->
+        when (s) {
+            is LoadState.Loading -> SkeletonList()
+            is LoadState.Ok -> content(s.f)
+            is LoadState.Err -> ErrorBox(s.msg, s.needsKey) { attempt++ }
+        }
     }
 }
 
@@ -112,7 +114,7 @@ fun <T> Loaded(key: Any?, load: suspend () -> Fetched<T>, content: @Composable (
 fun Skeleton(modifier: Modifier) {
     val t = rememberInfiniteTransition(label = "sk")
     val a by t.animateFloat(0.25f, 0.6f, infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "a")
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f)).alpha(a))
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.14f)).alpha(a))
 }
 
 @Composable
@@ -125,7 +127,7 @@ fun SkeletonList(rows: Int = 6) {
 @Composable
 fun ErrorBox(msg: String, needsKey: Boolean, onRetry: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp),
+        Modifier.fillMaxWidth().padding(20.dp).clip(RoundedCornerShape(24.dp)).glassBg().padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -168,7 +170,7 @@ fun ProfileScaffold(title: String, onBack: () -> Unit, content: @Composable () -
     Scaffold(containerColor = Color.Transparent) { inner ->
         Column(Modifier.padding(inner).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("←", Modifier.clip(CircleShape).clickable(onClick = onBack).padding(horizontal = 14.dp, vertical = 6.dp), fontSize = 24.sp)
+                Box(Modifier.clip(CircleShape).pressClickable(onClick = onBack).padding(horizontal = 14.dp, vertical = 8.dp)) { Glyph(GlyphKind.BACK, MaterialTheme.colorScheme.onBackground, 24.dp) }
                 Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             }
             Box(Modifier.weight(1f)) { content() }
@@ -179,7 +181,7 @@ fun ProfileScaffold(title: String, onBack: () -> Unit, content: @Composable () -
 @Composable
 fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassBg().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
@@ -199,7 +201,7 @@ fun TabChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (sel) MaterialTheme.colorScheme.onBackground.copy(alpha = 0.92f) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.12f))
-                    .clickable { onSelect(i) }
+                    .pressClickable { onSelect(i) }
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 color = if (sel) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onBackground,
                 fontWeight = FontWeight.SemiBold,
@@ -236,9 +238,9 @@ fun MatchLine(m: Match, perspectiveTeam: Int? = null) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .clickable { nav?.match?.invoke(m.id) }
+            .clip(RoundedCornerShape(20.dp))
+            .glassBg()
+            .pressClickable { nav?.match?.invoke(m.id) }
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

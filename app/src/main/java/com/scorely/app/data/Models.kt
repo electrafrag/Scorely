@@ -3,11 +3,11 @@ package com.scorely.app.data
 import java.time.LocalDate
 
 enum class Sport(val label: String, val icon: String, val racing: Boolean = false) {
-    FOOTBALL("Football", "⚽"),
-    BASKETBALL("Basketball", "🏀"),
-    VOLLEYBALL("Volleyball", "🏐"),
-    F1("Formula 1", "🏎️", true),
-    MOTOGP("MotoGP", "🏍️", true),
+    FOOTBALL("Football", "football"),
+    BASKETBALL("Basketball", "basketball"),
+    VOLLEYBALL("Volleyball", "volleyball"),
+    F1("Formula 1", "f1", true),
+    MOTOGP("MotoGP", "motogp", true),
 }
 
 data class PeriodScore(val label: String, val home: Int, val away: Int)

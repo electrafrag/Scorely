@@ -127,9 +127,9 @@ fun AppHeader(liveCount: Int, unread: Int, onBell: () -> Unit, onPalette: () -> 
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.ic_logo), contentDescription = "Scorely", modifier = Modifier.size(34.dp))
+        Image(painterResource(R.drawable.ic_logo), contentDescription = "Scored", modifier = Modifier.size(34.dp))
         Spacer(Modifier.width(10.dp))
-        Text("Scorely", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Text("Scored", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         if (liveCount > 0) {
             Row(
                 Modifier.clip(RoundedCornerShape(50)).background(LiveRed.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -140,11 +140,11 @@ fun AppHeader(liveCount: Int, unread: Int, onBell: () -> Unit, onPalette: () -> 
                 Text("$liveCount live", color = LiveRed, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
             }
         }
-        Box(Modifier.clickable(onClick = onBell).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)) {
-            Text("🔔", fontSize = 22.sp)
+        Box(Modifier.pressClickable(onClick = onBell).padding(start = 12.dp, top = 4.dp, bottom = 4.dp)) {
+            Glyph(GlyphKind.BELL, MaterialTheme.colorScheme.onBackground, 24.dp)
             if (unread > 0) Box(Modifier.size(9.dp).clip(CircleShape).background(LiveRed).align(Alignment.TopEnd))
         }
-        Text("🎨", Modifier.clickable(onClick = onPalette).padding(start = 12.dp, top = 4.dp, bottom = 4.dp), fontSize = 22.sp)
+        Box(Modifier.pressClickable(onClick = onPalette).padding(start = 14.dp, top = 4.dp, bottom = 4.dp)) { Glyph(GlyphKind.DROP, MaterialTheme.colorScheme.onBackground, 24.dp) }
     }
 }
 
@@ -162,9 +162,9 @@ private fun DateStrip(selected: LocalDate, onChange: (LocalDate) -> Unit) {
             val sel = d == selected
             Column(
                 Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(20.dp))
                     .background(if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                    .clickable { onChange(d) }
+                    .pressClickable { onChange(d) }
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .width(34.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -191,8 +191,8 @@ private fun LeagueCard(list: List<Match>, onOpen: (Match) -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface),
+            .clip(RoundedCornerShape(24.dp))
+            .glassBg(),
     ) {
         Row(
             Modifier.fillMaxWidth().link { it.league(list.first().leagueId) }.padding(horizontal = 16.dp, vertical = 13.dp),
@@ -263,7 +263,7 @@ fun MatchRow(m: Match, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressClickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

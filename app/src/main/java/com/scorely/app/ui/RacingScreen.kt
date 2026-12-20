@@ -89,8 +89,8 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
     Column(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(24.dp))
+            .glassBg()
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) { content() }
@@ -132,7 +132,7 @@ fun RacingOverview(vm: AppViewModel) {
             val next = data.calendar.firstOrNull { it.raceMillis + 3 * 3_600_000L > now }
             item {
                 if (next != null) NextRaceCard(vm.sport, next, now)
-                else Card { Text("${data.season} season complete 🏁", fontWeight = FontWeight.Bold); Text("The new calendar appears here once it's published.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                else Card { Text("${data.season} season complete", fontWeight = FontWeight.Bold); Text("The new calendar appears here once it's published.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             data.lastResult?.let { lr ->
                 if (lr.rows.size >= 3) item { PodiumCard(lr) }
@@ -148,7 +148,7 @@ fun RacingOverview(vm: AppViewModel) {
 private fun CountBox(value: Long, label: String) {
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(Color.Black.copy(alpha = 0.28f))
             .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -247,7 +247,7 @@ private fun ResultsCard(lr: RaceResult, showAll: Boolean, onToggle: () -> Unit) 
                 if (showAll) "Show less" else "Show all ${lr.rows.size}",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable(onClick = onToggle).padding(vertical = 4.dp),
+                modifier = Modifier.pressClickable(onClick = onToggle).padding(vertical = 4.dp),
             )
         }
     }
@@ -328,8 +328,8 @@ private fun DriverLine(d: DriverStanding) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(16.dp))
+            .glassBg()
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -354,8 +354,8 @@ private fun TeamLine(t: TeamStanding) {
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(RoundedCornerShape(16.dp))
+            .glassBg()
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
